@@ -1,0 +1,148 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
+import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
+import 'package:tkms_tagger/src/domain/repositories/file_import_repository.dart';
+import 'package:tkms_tagger/src/domain/repositories/interview_repository.dart';
+import 'package:tkms_tagger/src/domain/repositories/media_repository.dart';
+import 'package:tkms_tagger/src/domain/repositories/network_repository.dart';
+import 'package:tkms_tagger/src/domain/repositories/settings_repository.dart';
+import 'package:tkms_tagger/src/domain/repositories/transcription_repository.dart';
+import 'package:tkms_tagger/src/domain/repositories/transfer_repository.dart';
+import 'package:tkms_tagger/src/domain/use_cases/interview_use_cases.dart';
+import 'package:tkms_tagger/src/presentation/app_view_model.dart';
+import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
+import 'package:tkms_tagger/src/presentation/core/media/answer_recorder.dart';
+import 'package:tkms_tagger/src/presentation/core/media/media_player.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
+import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
+import 'package:tkms_tagger/src/presentation/tagger_app.dart';
+
+import 'fakes.dart';
+
+/// 파일 3개(세로 동영상, PDF, 이미지)를 묶은 샘플
+const String BUNDLE_ID = 'SAMPLE_S_BUNDLE';
+const Size PHONE = Size(360, 800);
+
+/// 서버, 기기 저장소, 카메라, 재생기만 가짜로 바꾼 앱 전체
+class AppHarness {
+  final WidgetTester tester;
+  final FakeAuthRepository auth = FakeAuthRepository();
+  final FakeTransferRepository transfer = FakeTransferRepository();
+  final FakeFileImportRepository fileImport = FakeFileImportRepository();
+  final FakeNetworkRepository network = FakeNetworkRepository();
+  final FakeInterviewRepository interviews;
+  final List<List<Object?>> orientations = [];
+
+  AppHarness(this.tester, {FakeInterviewRepository? interviews})
+      : interviews = interviews ?? FakeInterviewRepository();
+
+  InterviewUseCases get interviewUseCases => locator();
+
+  AppViewModel get appViewModel => locator();
+
+  AppCoordinator get coordinator => locator();
+
+  Future<void> start({Size size = PHONE, double textScale = 1}) async {
+    FakePlayer.reset();
+    FakeRecorder.failure = FakeRecorder.prepareFailure = null;
+    FakeRecorder.prepareCount = 0;
+    FakeRecorder.prepareDelay = Duration.zero;
+    resize(size);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemChrome.setPreferredOrientations') orientations.add(call.arguments as List<Object?>);
+      return null;
+    });
+    locator
+      ..registerSingleton<AuthRepository>(auth)
+      ..registerSingleton<SettingsRepository>(FakeSettingsRepository())
+      ..registerSingleton<NetworkRepository>(network)
+      ..registerSingleton<TranscriptionRepository>(FakeTranscriptionRepository())
+      ..registerSingleton<InterviewRepository>(interviews)
+      ..registerSingleton<MediaRepository>(FakeMediaRepository())
+      ..registerSingleton<TransferRepository>(transfer)
+      ..registerSingleton<FileImportRepository>(fileImport)
+      ..registerSingleton<OpenPlayer>(FakePlayer.open)
+      ..registerSingleton<CreateRecorder>(FakeRecorder.new);
+    registerUseCases();
+    await tester.pumpWidget(const TaggerApp());
+    await appViewModel.start();
+    await settle();
+  }
+
+  void resize(Size size) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+  }
+
+  /// 도는 진행 표시가 있어 멈출 때까지 기다리지 않고 정한 시간만 흘린다.
+  Future<void> settle([Duration duration = const Duration(milliseconds: 400)]) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(duration ~/ 4);
+    }
+  }
+
+  Future<void> open(AppStep step, {String interviewId = BUNDLE_ID}) async {
+    interviewUseCases.openInterviewWithId(interviewId);
+    coordinator.go(step);
+    await settle();
+  }
+
+  Future<void> simulate(SimulatedCase simulation) async {
+    await appViewModel.didTapSimulation(simulation);
+    await settle();
+  }
+
+  Future<void> tap(Finder finder) async {
+    final target = finder.hitTestable().evaluate().isEmpty ? finder.first : finder.hitTestable().first;
+    await tester.ensureVisible(target);
+    await tester.pump();
+    await tester.tap(target);
+    await settle();
+  }
+
+  Future<void> tapText(String text) => tap(find.text(text));
+
+  /// 이름이 [name]인 아이콘 버튼
+  Finder named(String name) => find.byWidgetPredicate((w) => w is IconAction && w.name == name);
+
+  Future<void> tapNamed(String name) => tap(named(name));
+
+  /// 파일 전환 줄의 목록에서 고른 것과 같다.
+  Future<void> selectFile(String fileId) async {
+    interviewUseCases.selectFile(fileId);
+    await settle();
+  }
+
+  /// 답변 하나를 녹화해 저장한다.
+  Future<void> record() async {
+    await tapText('녹화 시작');
+    await settle(const Duration(seconds: 1));
+    await tapText('녹화 끝내기');
+  }
+
+  T viewModel<T>(Type view) => Provider.of<T>(tester.element(find.byType(view)), listen: false);
+
+  Future<void> close() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    appViewModel.dispose();
+    await tester.pump(const Duration(seconds: 5));
+    await locator.reset();
+    tester.view.reset();
+    tester.platformDispatcher.clearAllTestValues();
+  }
+}
+
+void appTest(String description, Future<void> Function(AppHarness app) body, {FakeInterviewRepository Function()? interviews}) {
+  testWidgets(description, (tester) async {
+    final app = AppHarness(tester, interviews: interviews?.call());
+    try {
+      await body(app);
+    } finally {
+      await app.close();
+    }
+  });
+}

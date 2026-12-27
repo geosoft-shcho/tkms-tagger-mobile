@@ -1,0 +1,52 @@
+import '../repositories/file_import_repository.dart';
+import '../repositories/interview_repository.dart';
+import 'observable.dart';
+
+/// 파일 고르기와 연속 촬영. 찍은 파일은 인터뷰로 묶을 때까지 모아 둔다.
+class FileImportUseCases with Observable {
+  final FileImportRepository _repository;
+  final DateTime Function() _now;
+
+  FileImportUseCases(this._repository, {this._now = DateTime.now});
+
+  List<NewFile> _captures = const [];
+
+  /// 찍은 순서
+  List<NewFile> get captures => _captures;
+
+  Future<List<NewFile>> pickFiles({bool onlyGallery = false}) => _repository.pickFiles(onlyGallery: onlyGallery);
+
+  /// 취소하면 false
+  Future<bool> capture(CaptureKind kind) async {
+    final file = await _repository.capture(kind, baseName: _nextName(kind));
+    if (file == null) return false;
+    _captures = [..._captures, file];
+    notifyChanged();
+    return true;
+  }
+
+  Future<void> open(String userId) async {
+    _captures = await _repository.open(userId: userId, baseName: _nextName(CaptureKind.photo));
+    notifyChanged();
+  }
+
+  Future<void> removeCapture(NewFile file) async {
+    _captures = [..._captures]..remove(file);
+    notifyChanged();
+    await _repository.deleteCapture(file.name);
+  }
+
+  Future<void> clearCaptures() async {
+    for (final file in _captures) {
+      await removeCapture(file);
+    }
+  }
+
+  /// `촬영사진_20261224_153012`. 시각을 번호로 써서 겹치지 않게 한다.
+  String _nextName(CaptureKind kind) {
+    final now = _now();
+    String pad(int n) => n.toString().padLeft(2, '0');
+    return '${kind == CaptureKind.photo ? '촬영사진' : '촬영영상'}_'
+        '${now.year}${pad(now.month)}${pad(now.day)}_${pad(now.hour)}${pad(now.minute)}${pad(now.second)}';
+  }
+}

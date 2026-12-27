@@ -1,0 +1,213 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
+
+import '../../../domain/repositories/file_import_repository.dart';
+import '../../../domain/repositories/interview_repository.dart';
+import '../../core/themes/app_theme.dart';
+import '../../core/widgets/app_buttons.dart';
+import '../../core/widgets/app_dialog.dart';
+import '../../core/widgets/icon_action.dart';
+import '../../core/widgets/progress_line.dart';
+import 'add_files_view_model.dart';
+
+enum _AddChoice { pick, photo, video, server, confirm }
+
+/// `파일 추가`를 눌렀을 때의 대화상자 흐름. 파일 선택과 인터뷰 준비 화면이 함께 쓴다.
+Future<void> startAddFiles(BuildContext context, {bool isForOpenInterview = false}) async {
+  final viewModel = context.read<AddFilesViewModel>();
+  // 묶기 전에 닫은 촬영 파일이 있으면 잃어버리지 않게 이어서 보여준다.
+  var choice = viewModel.captures.isNotEmpty
+      ? await _showCaptures(context, isForOpenInterview: isForOpenInterview)
+      : await showAppDialog<_AddChoice>(context, (_) => _AddDialog(isForOpenInterview: isForOpenInterview));
+  while (choice != null) {
+    if (!context.mounted) return;
+    switch (choice) {
+      case _AddChoice.pick:
+        final files = await pickDeviceFiles(context);
+        if (files.isEmpty || !context.mounted) return;
+        return _addFiles(context, files, isForOpenInterview: isForOpenInterview);
+      case _AddChoice.server:
+        return viewModel.pickFromServer(isForOpenInterview: isForOpenInterview);
+      case _AddChoice.confirm:
+        return _addFiles(context, viewModel.captures, isForOpenInterview: isForOpenInterview);
+      case _AddChoice.photo || _AddChoice.video:
+        try {
+          final kind = choice == _AddChoice.photo ? CaptureKind.photo : CaptureKind.video;
+          final isCaptured = await viewModel.capture(kind);
+          if (!context.mounted || (!isCaptured && viewModel.captures.isEmpty)) return;
+          choice = await _showCaptures(context, isForOpenInterview: isForOpenInterview);
+        } on CaptureDeniedException {
+          if (!context.mounted) return;
+          choice = await showAppDialog<_AddChoice>(context, (_) => const _CameraDeniedDialog());
+        }
+    }
+  }
+}
+
+/// iOS는 갤러리와 문서 화면이 달라 한 번 더 고르게 한다. 취소하면 빈 목록
+Future<List<NewFile>> pickDeviceFiles(BuildContext context) async {
+  final viewModel = context.read<AddFilesViewModel>();
+  if (defaultTargetPlatform != TargetPlatform.iOS) return viewModel.pickFiles();
+  final isGallery = await showAppDialog<bool>(context, (_) => const _PickSourceDialog());
+  return isGallery == null ? const [] : viewModel.pickFiles(onlyGallery: isGallery);
+}
+
+Future<_AddChoice?> _showCaptures(BuildContext context, {required bool isForOpenInterview}) {
+  final viewModel = context.read<AddFilesViewModel>();
+  return showAppDialog<_AddChoice>(
+    context,
+    (_) => ChangeNotifierProvider.value(
+      value: viewModel,
+      child: _CapturesDialog(isForOpenInterview: isForOpenInterview),
+    ),
+  );
+}
+
+Future<void> _addFiles(BuildContext context, List<NewFile> files, {required bool isForOpenInterview}) async {
+  final viewModel = context.read<AddFilesViewModel>();
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final dialog = showAppDialog<void>(
+    context,
+    (_) => ChangeNotifierProvider.value(value: viewModel, child: const _ImportProgressDialog()),
+    isDismissible: false,
+  );
+  try {
+    await viewModel.addFiles(files, isForOpenInterview: isForOpenInterview);
+  } finally {
+    navigator.pop();
+    await dialog;
+  }
+}
+
+class _AddDialog extends StatelessWidget {
+  final bool isForOpenInterview;
+
+  const _AddDialog({required this.isForOpenInterview});
+
+  @override
+  Widget build(BuildContext context) => AppDialog(
+        title: isForOpenInterview ? '이 인터뷰에 파일 추가' : '파일 추가',
+        children: [
+          MenuButton(
+            icon: FluentIcons.cell_phone,
+            label: '기기에서 파일 선택',
+            onPressed: () => Navigator.of(context).pop(_AddChoice.pick),
+          ),
+          MenuButton(
+            icon: FluentIcons.camera,
+            label: '사진 촬영',
+            onPressed: () => Navigator.of(context).pop(_AddChoice.photo),
+          ),
+          MenuButton(
+            icon: FluentIcons.video,
+            label: '동영상 촬영',
+            onPressed: () => Navigator.of(context).pop(_AddChoice.video),
+          ),
+          MenuButton(
+            icon: FluentIcons.server,
+            label: '서버에서 고르기',
+            onPressed: () => Navigator.of(context).pop(_AddChoice.server),
+          ),
+          Text('여러 개를 고르면 인터뷰 하나로 묶습니다.', style: context.typography.caption),
+        ],
+      );
+}
+
+class _CapturesDialog extends StatelessWidget {
+  final bool isForOpenInterview;
+
+  const _CapturesDialog({required this.isForOpenInterview});
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = context.watch<AddFilesViewModel>();
+    final captures = viewModel.captures;
+    final count = captures.length;
+    return AppDialog(
+      title: '촬영한 파일 $count개',
+      children: [
+        for (final file in captures)
+          Row(
+            spacing: AppSizes.GAP_S,
+            children: [
+              Expanded(child: Text(file.name)),
+              IconAction(
+                icon: FluentIcons.calculator_subtract,
+                name: '${file.name} 빼기',
+                onPressed: () => viewModel.removeCapture(file),
+              ),
+            ],
+          ),
+        MenuButton(
+          icon: FluentIcons.camera,
+          label: '사진 더 촬영',
+          onPressed: () => Navigator.of(context).pop(_AddChoice.photo),
+        ),
+        MenuButton(
+          icon: FluentIcons.video,
+          label: '동영상 더 촬영',
+          onPressed: () => Navigator.of(context).pop(_AddChoice.video),
+        ),
+        PrimaryButton(
+          label: isForOpenInterview ? '인터뷰에 $count개 추가' : '$count개로 인터뷰 준비',
+          onPressed: count == 0 ? null : () => Navigator.of(context).pop(_AddChoice.confirm),
+        ),
+      ],
+    );
+  }
+}
+
+class _CameraDeniedDialog extends StatelessWidget {
+  const _CameraDeniedDialog();
+
+  @override
+  Widget build(BuildContext context) => AppDialog(
+        title: '카메라를 쓸 수 없습니다',
+        children: [
+          const Text('기기 설정에서 카메라를 허용하거나, 이미 찍은 파일을 고르세요.'),
+          PrimaryButton(
+            label: '기기에서 파일 선택',
+            onPressed: () => Navigator.of(context).pop(_AddChoice.pick),
+          ),
+        ],
+      );
+}
+
+class _PickSourceDialog extends StatelessWidget {
+  const _PickSourceDialog();
+
+  @override
+  Widget build(BuildContext context) => AppDialog(
+        title: '파일 선택',
+        children: [
+          MenuButton(
+            icon: FluentIcons.photo2,
+            label: '갤러리',
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+          MenuButton(
+            icon: FluentIcons.page,
+            label: '문서',
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      );
+}
+
+class _ImportProgressDialog extends StatelessWidget {
+  const _ImportProgressDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = context.watch<AddFilesViewModel>();
+    return PopScope(
+      canPop: false,
+      child: AppDialog(
+        title: '파일 준비 중',
+        isClosable: false,
+        children: [Text(viewModel.progressText), ProgressLine(viewModel.progress)],
+      ),
+    );
+  }
+}

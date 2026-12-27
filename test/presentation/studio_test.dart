@@ -1,0 +1,185 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tkms_tagger/src/domain/entities/annotation.dart';
+import 'package:tkms_tagger/src/domain/entities/roi.dart';
+import 'package:tkms_tagger/src/presentation/core/media/answer_recorder.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/media_frame.dart';
+import 'package:tkms_tagger/src/presentation/features/studio/studio_view.dart';
+import 'package:tkms_tagger/src/presentation/features/studio/studio_view_model.dart';
+import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
+
+import '../support/app_harness.dart';
+import '../support/fakes.dart';
+
+void main() {
+  StudioViewModel studioOf(AppHarness app) => app.viewModel(StudioView);
+
+  Future<void> openStudio(AppHarness app, {List<String> interviewees = const ['정명장']}) async {
+    await app.start(size: const Size(412, 1600));
+    await app.open(AppStep.studio);
+    for (final name in interviewees.skip(1)) {
+      await app.interviewUseCases.addInterviewee(name);
+    }
+    await app.settle();
+  }
+
+  appTest('탭 두 번으로 답변 하나를 저장하고, 다음 질문이 있는 파일로 이어진다', (app) async {
+    await openStudio(app);
+    expect(studioOf(app).range!.startMs, 15000, reason: '질문에 연결한 위치에서 시작한다');
+    await app.record();
+    final answer = app.interviewUseCases.openInterview!.annotations.single;
+    expect((answer.interviewee, answer.startMs, answer.endMs), ('정명장', 15000, 27000));
+    expect(answer.syncEvents, isNotEmpty);
+    expect(find.text('답변을 저장했습니다.'), findsOneWidget);
+    expect(app.transfer.uploads.where((u) => u.annotationId == answer.id || u.key.contains('TAG_01')), isNotEmpty);
+    await app.tap(find.textContaining('다음 질문').hitTestable().last);
+    expect(app.interviewUseCases.currentFile!.name, '탱크용접_시공도면.pdf');
+  });
+
+  appTest('추가 녹화는 다음 답변자로 바꾸고 질문, 구간, 부위, 녹화 방식을 그대로 쓴다', (app) async {
+    await openStudio(app, interviewees: ['정명장', '박명장']);
+    await app.tapNamed('음성만 녹음');
+    await app.tapNamed('부위 표시');
+    studioOf(app).didDrawRoi(const Roi(shape: RoiShape.rect, points: [RoiPoint(0.1, 0.1), RoiPoint(0.4, 0.4)]));
+    await app.settle();
+    await app.record();
+    expect(find.text('정명장님 답변을 저장했습니다.'), findsOneWidget);
+    await app.tapText('박명장 추가 녹화');
+    await app.settle(const Duration(seconds: 1));
+    if (find.text('녹화 시작').hitTestable().evaluate().isNotEmpty) await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    await app.tapText('녹화 끝내기');
+    final [first, second] = app.interviewUseCases.openInterview!.annotations;
+    expect((first.interviewee, second.interviewee), ('정명장', '박명장'));
+    expect(second.id, isNot(first.id));
+    expect((second.question, second.startMs, second.endMs), (first.question, first.startMs, first.endMs));
+    expect(second.rois.single.points, first.rois.single.points);
+    expect(second.mode, RecordMode.audio);
+    expect(find.text('다른 답변자'), findsOneWidget);
+  });
+
+  appTest('같은 사람이 다시 녹화하면 답변 수가 늘지 않는다', (app) async {
+    await openStudio(app);
+    await app.record();
+    await app.tapNamed('다시 녹화');
+    if (find.text('녹화 시작').hitTestable().evaluate().isNotEmpty) await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    await app.tapText('녹화 끝내기');
+    expect(app.interviewUseCases.openInterview!.annotations, hasLength(1));
+  });
+
+  appTest('녹화 중에는 파일을 바꾸지 못하고 전체 화면 버튼을 숨긴다', (app) async {
+    await openStudio(app);
+    expect(app.named('전체 화면').hitTestable(), findsOneWidget);
+    await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    final name = app.interviewUseCases.currentFile!.name;
+    studioOf(app).didStepFile(1);
+    await app.settle();
+    expect(app.interviewUseCases.currentFile!.name, name);
+    expect(app.named('전체 화면').hitTestable(), findsNothing);
+    app.resize(const Size(800, 360));
+    await app.settle();
+    app.tester.takeException();
+    expect(app.orientations.last, ['DeviceOrientation.portraitUp']);
+    app.resize(const Size(412, 1600));
+    await app.settle();
+    await app.tapText('녹화 끝내기');
+  });
+
+  appTest('카메라를 쓸 수 없으면 음성만 녹음할 수 있다', (app) async {
+    await openStudio(app);
+    FakeRecorder.failure = RecordFailure.denied;
+    await app.tapText('녹화 시작');
+    expect(find.text('카메라를 쓸 수 없습니다'), findsOneWidget);
+    FakeRecorder.failure = null;
+    await app.tapText('음성만 녹음');
+    await app.settle(const Duration(seconds: 1));
+    expect(studioOf(app).mode, RecordMode.audio);
+    if (studioOf(app).isRecording) await app.tapText('녹화 끝내기');
+  });
+
+  appTest('권한을 거부하면 앱이 다시 보여도 저절로 또 묻지 않고, 녹화를 누를 때만 묻는다', (app) async {
+    await app.start(size: const Size(412, 1600));
+    FakeRecorder.prepareFailure = RecordFailure.denied;
+    await app.open(AppStep.studio);
+    expect(FakeRecorder.prepareCount, 1);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      app.tester.binding.handleAppLifecycleStateChanged(state);
+      await app.settle();
+    }
+    expect(FakeRecorder.prepareCount, 1);
+    FakeRecorder.prepareDelay = const Duration(seconds: 2);
+    await app.tapText('녹화 시작');
+    expect(find.text('카메라를 쓸 수 없습니다'), findsNothing);
+    await app.settle(const Duration(seconds: 3));
+    expect(FakeRecorder.prepareCount, 2);
+    expect(find.text('카메라를 쓸 수 없습니다'), findsOneWidget);
+  });
+
+  appTest('원본 위를 끌면 부위를 그리고, 여백에서 시작하거나 표시 모드가 아니면 그리지 않는다', (app) async {
+    await openStudio(app);
+    final frame = find.byType(MediaFrame);
+    final center = app.tester.getCenter(frame), left = app.tester.getTopLeft(frame) + const Offset(6, 100);
+    Future<void> drag(Offset from) async {
+      await app.tester.dragFrom(from, const Offset(50, 60));
+      await app.settle();
+    }
+
+    await drag(center);
+    expect(studioOf(app).rois, isEmpty);
+    expect(app.interviewUseCases.currentFile!.name, '탱크용접_작업영상.mp4', reason: '짧은 밀기는 파일을 넘기지 않는다');
+    await app.tapNamed('부위 표시');
+    await drag(left);
+    expect(studioOf(app).rois, isEmpty, reason: '세로 영상의 옆 여백');
+    await drag(center);
+    expect(studioOf(app).rois, hasLength(1));
+    await app.tapNamed('되돌리기');
+    expect(studioOf(app).rois, isEmpty);
+  });
+
+  appTest('가로 전체 화면을 오가도 위치, 재생, 구간, 부위가 그대로이고 재생기를 새로 만들지 않는다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    final studio = studioOf(app)
+      ..didDrawRoi(const Roi(shape: RoiShape.point, points: [RoiPoint(0.5, 0.5)]))
+      ..didTapPanel(StudioPanel.range);
+    await studio.didTapPlay();
+    FakePlayer.openPlayers.single.moveTo(18000);
+    final openedCount = FakePlayer.openedCount, range = studio.range!;
+    for (final size in [const Size(800, 360), PHONE]) {
+      app.resize(size);
+      await app.settle();
+    }
+    expect(FakePlayer.openedCount, openedCount);
+    expect(FakePlayer.openPlayers.single.isPlaying, isTrue);
+    expect(FakePlayer.openPlayers.single.positionMs, 18000);
+    expect((studio.range!.startMs, studio.range!.endMs), (range.startMs, range.endMs));
+    expect((studio.rois.length, studio.panel), (1, StudioPanel.range));
+  });
+
+  appTest('문서를 보다가 다른 화면에 다녀와도 쪽수가 그대로다', (app) async {
+    await openStudio(app);
+    await app.selectFile(app.interviewUseCases.openInterview!.files[1].id);
+    app.coordinator.go(AppStep.metadata);
+    await app.settle();
+    app.coordinator.go(AppStep.studio);
+    await app.settle();
+    expect(app.interviewUseCases.currentFile!.name, '탱크용접_시공도면.pdf');
+    studioOf(app)
+      ..didLoadPageCount(5)
+      ..didTapPage(1);
+    app.coordinator.go(AppStep.metadata);
+    await app.settle();
+    app.coordinator.go(AppStep.studio);
+    await app.settle();
+    expect(studioOf(app).pageCount, 5);
+  });
+}

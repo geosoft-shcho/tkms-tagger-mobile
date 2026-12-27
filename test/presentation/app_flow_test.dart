@@ -1,0 +1,198 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tkms_tagger/src/data/models/session_manifest_model.dart';
+import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
+import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
+import 'package:tkms_tagger/src/presentation/core/themes/app_theme.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/app_header.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/bottom_nav.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
+import 'package:tkms_tagger/src/presentation/features/home/interview_card.dart';
+import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
+
+import '../support/app_harness.dart';
+import '../support/fakes.dart';
+
+void main() {
+  appTest('저장된 로그인이 있으면 통신이 끊겨도 바로 파일 선택으로 간다', (app) async {
+    app.auth.refreshResult = RefreshResult.unreachable;
+    app.network.response = null;
+    await app.start();
+    expect(app.coordinator.currentStep.value, AppStep.home);
+    expect(find.byType(InterviewCard), findsWidgets);
+  });
+
+  appTest('로그인하지 않았으면 로그인 화면이 먼저 나오고, 로그아웃하면 돌아온다', (app) async {
+    app.auth.savedUser = null;
+    await app.start();
+    expect(app.coordinator.currentStep.value, isNull);
+    app.auth.loginFailure = LoginFailureReason.wrongCredentials;
+    await app.tap(find.widgetWithText(Button, '로그인'));
+    expect(find.text('아이디 또는 비밀번호가 맞지 않습니다.'), findsOneWidget);
+    app.auth.loginFailure = null;
+    await app.tap(find.widgetWithText(Button, '로그인'));
+    expect(app.coordinator.currentStep.value, AppStep.home);
+    await app.tapNamed('계정: 이엔지니어');
+    await app.tapText('로그아웃');
+    expect(app.coordinator.currentStep.value, isNull);
+  });
+
+  appTest('하단 메뉴는 갈 수 없는 이유를 알려준다', (app) async {
+    await app.start();
+    await app.tap(find.descendant(of: find.byType(BottomNav), matching: find.text('질문·녹화')));
+    expect(find.text('파일을 먼저 고르세요'), findsOneWidget);
+    await app.open(AppStep.metadata);
+    await app.interviewUseCases.toggleInterviewee('정명장');
+    await app.tap(find.descendant(of: find.byType(BottomNav), matching: find.text('질문·녹화')));
+    expect(find.text('답변자를 먼저 고르세요'), findsWidgets);
+    expect(app.coordinator.currentStep.value, AppStep.metadata);
+  });
+
+  appTest('4개 화면이 같은 상단을 쓰고, 녹화 중에는 계정 아이콘과 하단 메뉴를 숨긴다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    for (final step in AppStep.values) {
+      app.coordinator.go(step);
+      await app.settle();
+      final header = find.byType(AppHeader).hitTestable();
+      expect(find.descendant(of: header, matching: find.text(step.label)), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.byType(Image)), findsOneWidget);
+      expect(app.named('계정: 이엔지니어').hitTestable(), findsOneWidget);
+    }
+    await app.open(AppStep.studio);
+    await app.tapText('녹화 시작');
+    expect(app.named('계정: 이엔지니어').hitTestable(), findsNothing);
+    expect(find.byType(BottomNav).hitTestable(), findsNothing);
+    await app.tapText('녹화 끝내기');
+  });
+
+  appTest('아이콘 버튼은 이름이 있고 48dp보다 작지 않다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    await app.record();
+    for (final step in AppStep.values) {
+      await app.open(step);
+      for (final element in find.byType(IconAction).evaluate()) {
+        final action = element.widget as IconAction;
+        expect(action.name, isNotEmpty);
+        expect(element.size!.width, greaterThanOrEqualTo(AppSizes.TOUCH), reason: action.name);
+        expect(element.size!.height, greaterThanOrEqualTo(AppSizes.TOUCH), reason: action.name);
+      }
+    }
+  });
+
+  appTest('목록 한 줄이 인터뷰 하나이고, 묶음은 형식 썸네일과 파일 수를 보여준다', (app) async {
+    await app.start(size: const Size(360, 4000));
+    expect(find.byType(InterviewCard), findsNWidgets(app.interviewUseCases.interviews.length));
+    expect(find.text('파일 3개 · 동영상 1, PDF 1, 이미지 1'), findsOneWidget);
+    expect(find.textContaining('· 서버'), findsNWidgets(5));
+    await app.tester.enterText(find.byType(TextBox).first, '시공도면');
+    await app.settle();
+    expect(find.byType(InterviewCard), findsOneWidget);
+    await app.tester.enterText(find.byType(TextBox).first, '없는 단어');
+    await app.settle();
+    expect(find.text('검색 결과가 없습니다'), findsOneWidget);
+  });
+
+  appTest('여러 카드를 고르면 고른 순서대로 묶고, 답변이 있는 카드는 고를 수 없다', (app) async {
+    await app.start(size: const Size(360, 4000));
+    await app.tapNamed('여러 개 선택');
+    expect(find.text('인터뷰를 고르세요'), findsOneWidget);
+    expect(find.text('답변이 있어 새로 묶을 수 없음'), findsWidgets);
+    await app.tapText('배관_취부단차_점검.jpg');
+    await app.tapText('탱크용접 작업영상 외 2개');
+    expect(find.text('파일 4개 선택'), findsOneWidget);
+    await app.tapText('4개로 인터뷰 준비');
+    expect(app.coordinator.currentStep.value, AppStep.metadata);
+    expect(app.interviewUseCases.openInterview!.files.first.name, '배관_취부단차_점검.jpg');
+    expect(app.interviewUseCases.openInterview!.files, hasLength(4));
+  });
+
+  appTest('서버에서 고르기는 고르는 동안에만 서버 파일로 좁힌다', (app) async {
+    await app.start(size: const Size(360, 4000));
+    await app.tapText('파일 추가');
+    await app.tapText('서버에서 고르기');
+    expect(find.text('서버 파일을 고르세요'), findsOneWidget);
+    expect(find.byType(InterviewCard), findsNWidgets(5));
+    await app.tapNamed('선택 취소');
+    expect(find.byType(InterviewCard), findsNWidgets(app.interviewUseCases.interviews.length));
+  });
+
+  appTest('카드 메뉴로 지우면 묶인 파일이 모두 사라지고 실행 취소할 수 있다', (app) async {
+    await app.start();
+    await app.tapNamed('탱크용접 작업영상 외 2개 메뉴');
+    await app.tapText('인터뷰를 목록에서 삭제');
+    expect(app.interviewUseCases.findInterview(BUNDLE_ID), isNull);
+    expect(find.text('인터뷰를 삭제했습니다'), findsOneWidget);
+    await app.tapNamed('실행 취소');
+    expect(app.interviewUseCases.findInterview(BUNDLE_ID)!.files, hasLength(3));
+  });
+
+  appTest('기기에서 고른 여러 파일은 인터뷰 하나로 열리고, 읽지 못한 파일을 알린다', (app) async {
+    await app.start();
+    app.fileImport.picked = [newFile('가.mp4'), newFile('나.hwp'), newFile('다.txt')];
+    await app.tapText('파일 추가');
+    await app.tapText('기기에서 파일 선택');
+    expect(app.coordinator.currentStep.value, AppStep.metadata);
+    expect(app.interviewUseCases.openInterview!.files, hasLength(2));
+    expect(find.textContaining('읽지 못한 파일: 나.hwp'), findsWidgets);
+    expect(app.transfer.uploads, hasLength(2));
+  });
+
+  appTest('찍은 파일을 모아 한 번에 묶고, 카메라를 쓸 수 없으면 다른 길을 알려준다', (app) async {
+    await app.start();
+    await app.tapText('파일 추가');
+    await app.tapText('사진 촬영');
+    expect(find.text('촬영한 파일 1개'), findsOneWidget);
+    await app.tapText('동영상 더 촬영');
+    await app.tapText('2개로 인터뷰 준비');
+    expect(app.interviewUseCases.openInterview!.files.every((f) => f.isCapturedInApp), isTrue);
+    app.coordinator.go(AppStep.home);
+    await app.settle();
+    app.fileImport.isDenied = true;
+    await app.tapText('파일 추가');
+    await app.tapText('사진 촬영');
+    expect(find.text('카메라를 쓸 수 없습니다'), findsOneWidget);
+  });
+
+  appTest('묶기 전에 꺼졌던 촬영 파일을 되찾는다', (app) async {
+    app.fileImport.leftCaptures = [newFile('현장사진_1.jpg', isCapturedInApp: true)];
+    await app.start();
+    await app.tapText('파일 추가');
+    expect(find.text('촬영한 파일 1개'), findsOneWidget);
+  });
+
+  appTest('파일이 없으면 추가 방법을 알려준다', (app) async {
+    await app.start();
+    await app.simulate(SimulatedCase.noFiles);
+    expect(find.text('파일이 없습니다'), findsOneWidget);
+  });
+
+  appTest('파일 10개를 묶은 인터뷰를 준비부터 전송까지 마치고, 답변마다 자기 파일이 남는다', (app) async {
+    await app.start(size: const Size(412, 1600));
+    app.fileImport.picked = [
+      for (var i = 0; i < 10; i++) newFile('현장$i.${['mp4', 'pdf', 'jpg', 'txt'][i % 4]}'),
+    ];
+    await app.tapText('파일 추가');
+    await app.tapText('기기에서 파일 선택');
+    await app.tapText('김명장');
+    await app.tapText('인터뷰 시작');
+    final files = app.interviewUseCases.openInterview!.files;
+    for (var i = 0; i < files.length; i++) {
+      expect(app.interviewUseCases.currentFile!.id, files[i].id);
+      await app.record();
+      await app.tap(find.textContaining(i < 9 ? '다음 파일' : '확인').hitTestable().last);
+    }
+    expect(app.coordinator.currentStep.value, AppStep.replay);
+    await app.tapText('TKMS로 보내기');
+    await app.tapText('보내기');
+    app.transfer.finish((_) => true);
+    await app.settle();
+    expect(find.text('전송을 마쳤습니다'), findsOneWidget);
+    final interview = app.interviewUseCases.openInterview!;
+    final json = SessionManifestModel.toJson(interview, createdBy: TEST_USER.id, uploads: app.transfer.uploads);
+    final annotations = (json['tacit_annotations'] as List).cast<Map<String, dynamic>>();
+    expect(annotations.map((a) => a['file_id']), files.map((f) => f.id));
+    expect(annotations.map((a) => a['annotation_id']).toSet(), hasLength(10));
+  });
+}

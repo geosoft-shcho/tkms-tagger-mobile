@@ -31,6 +31,8 @@ linter:
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
   rules:
+    # 회사 기본 코딩 가이드라인은 상수를 UPPERCASE_WITH_UNDERSCORES로 쓴다.
+    constant_identifier_names: false
     # avoid_print: false  # Uncomment to disable the `avoid_print` rule
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
 
