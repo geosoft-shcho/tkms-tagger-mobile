@@ -24,6 +24,8 @@ GoRouter createAppRouter() {
   final coordinator = locator<AppCoordinator>();
   final router = GoRouter(
     initialLocation: AppCoordinator.SPLASH_PATH,
+    // 웹에서 새로 고치면 열어 둔 인터뷰가 없으므로 주소에 남은 화면으로 돌아가지 않는다.
+    overridePlatformDefaultLocation: true,
     refreshListenable: _AuthListenable(authUseCases),
     redirect: (context, state) => _redirect(authUseCases, coordinator, state.matchedLocation),
     routes: [

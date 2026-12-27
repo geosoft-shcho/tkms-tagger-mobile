@@ -34,6 +34,19 @@ lib/src/
 | `StatusBadge` | 상태를 아이콘, 글자, 옅은 바탕으로 함께 보여준다 |
 | `AppDialog` | 폰은 아래에서 올라오는 시트, 태블릿은 가운데 창 |
 
+## 웹 개발용 실행
+
+대상은 iOS와 Android이고, 웹은 개발 중 확인에만 쓴다. 화면, ViewModel, UseCase, 저장소 코드는 기기와 같고 아래만 다르다.
+
+| 다른 점 | 웹 | 위치 |
+|---|---|---|
+| 파일 저장 | `IOOverrides`로 `dart:io`의 파일을 메모리에 둔다 | `data/datasources/local/web_storage.dart` |
+| 전송 | 탭이 열려 있는 동안 직접 TUS로 올린다 | `WebUploadClient` (`data/datasources/remote/upload_client.dart`) |
+| 재생과 녹화 | 메모리 파일과 브라우저 주소(`blob:`)를 서로 바꾼다. 영상 답변은 WebM이다 | `presentation/core/media/web_media.dart` |
+| 화면 틀 | 폭 600 이상인 창에서 폰·태블릿 크기로 보여주고, 앱이 정한 방향을 따라 돈다 | `presentation/core/preview/` |
+
+로컬 TUS 서버는 `localhost`와 `127.0.0.1`에서 연 웹만 허용한다(CORS).
+
 ## 디자인 시스템
 
 색, 글자, 크기는 `core/themes/app_theme.dart`에만 둔다. 화면과 위젯에는 `Color(0x…)`와 `fontSize:`를 직접 쓰지 않는다. 시작 화면의 배경 `#111111`만 예외다(운영체제가 그리는 시작 화면과 같아야 한다).

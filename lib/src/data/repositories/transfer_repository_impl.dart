@@ -11,6 +11,7 @@ import '../../domain/repositories/transfer_repository.dart';
 import '../datasources/local/crc32.dart';
 import '../datasources/local/json_file.dart';
 import '../datasources/remote/mock_server.dart';
+import '../datasources/remote/upload_client.dart';
 import '../models/session_manifest_model.dart';
 import '../models/upload_model.dart';
 
@@ -18,7 +19,6 @@ import '../models/upload_model.dart';
 class TransferRepositoryImpl implements TransferRepository {
   static const int CHUNK_SIZE = 2 * 1024 * 1024;
   static const int SUB_TASK_RETRY_COUNT = 10;
-  static const int MAX_CONCURRENT_COUNT = 2;
   static const Set<int> REJECTED_CODES = {400, 413, 415};
   static const Set<int> EXPIRED_CODES = {404, 410};
   static const Duration SIMULATED_REJECT_DELAY = Duration(seconds: 1);
@@ -34,6 +34,7 @@ class TransferRepositoryImpl implements TransferRepository {
   final Directory _root;
   final MockServer _server;
   final String _baseUrl;
+  final UploadClient _client;
   final StreamController<void> _changes = StreamController<void>.broadcast();
   final StreamController<int> _speeds = StreamController<int>.broadcast();
   final Map<String, Upload> _uploadsByKey = {};
@@ -44,7 +45,7 @@ class TransferRepositoryImpl implements TransferRepository {
   int _lastUploadNumber = 0;
   Future<void> _lastWrite = Future.value();
 
-  TransferRepositoryImpl(this._root, this._server, this._baseUrl);
+  TransferRepositoryImpl(this._root, this._server, this._baseUrl, this._client);
 
   File get _recordFile => File('${_root.path}/users/$_userId/uploads.json');
 
@@ -74,15 +75,7 @@ class TransferRepositoryImpl implements TransferRepository {
 
   Future<void> _startDownloader() async {
     _isDownloaderReady = true;
-    await registerTusLogicalTaskHandler();
-    FileDownloader().registerCallbacks(
-      taskStatusCallback: _handleStatus,
-      taskProgressCallback: _handleProgress,
-    );
-    await FileDownloader().configure(
-      globalConfig: (Config.holdingQueue, (MAX_CONCURRENT_COUNT, null, null)),
-    );
-    await FileDownloader().start();
+    await _client.start(onStatus: _handleStatus, onProgress: _handleProgress);
   }
 
   @override
@@ -138,7 +131,7 @@ class TransferRepositoryImpl implements TransferRepository {
   @override
   Future<void> resumeWaiting() async {
     if (_server.isBlocked) return;
-    final activeIds = (await FileDownloader().allTaskIds()).toSet();
+    final activeIds = await _client.fetchActiveIds();
     for (final upload in uploads) {
       if (upload.isPending && !activeIds.contains(upload.uploadId)) await _enqueue(upload);
     }
@@ -151,7 +144,7 @@ class TransferRepositoryImpl implements TransferRepository {
     for (final upload in discarded) {
       _uploadsByKey.remove(upload.key);
     }
-    await FileDownloader().cancelTasksWithIds([for (final upload in discarded) upload.uploadId]);
+    await _client.cancel([for (final upload in discarded) upload.uploadId]);
     _saveAndNotify();
   }
 
@@ -181,7 +174,7 @@ class TransferRepositoryImpl implements TransferRepository {
       for (final upload in pending) {
         _replace(upload.copyWith(status: UploadStatus.waiting));
       }
-      await FileDownloader().cancelTasksWithIds([for (final upload in pending) upload.uploadId]);
+      await _client.cancel([for (final upload in pending) upload.uploadId]);
       return;
     }
     if (simulation == SimulatedCase.expired) {
@@ -215,7 +208,7 @@ class TransferRepositoryImpl implements TransferRepository {
       crc32: checksum.value,
     );
     final previous = _uploadsByKey[key];
-    if (previous != null && previous.isPending) await FileDownloader().cancelTaskWithId(previous.uploadId);
+    if (previous != null && previous.isPending) await _client.cancel([previous.uploadId]);
     _replace(upload);
     await _enqueue(upload);
   }
@@ -243,7 +236,7 @@ class TransferRepositoryImpl implements TransferRepository {
     }
     final separatorIndex = upload.path.lastIndexOf('/');
     final fileName = upload.path.substring(separatorIndex + 1);
-    await FileDownloader().enqueue(TusUploadTask.create(
+    await _client.enqueue(TusUploadTask.create(
       url: '$_baseUrl/tus/files',
       taskId: upload.uploadId,
       filename: fileName,

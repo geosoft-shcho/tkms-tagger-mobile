@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:photo_view/photo_view.dart';
 
@@ -320,7 +321,9 @@ class _PdfContent extends _DocumentContent {
 
   _PdfContent(this._document);
 
-  static Future<_DocumentContent> open(String path) async => _PdfContent(await PdfDocument.openFile(path));
+  static Future<_DocumentContent> open(String path) async => _PdfContent(
+        await (kIsWeb ? PdfDocument.openData(await File(path).readAsBytes()) : PdfDocument.openFile(path)),
+      );
 
   @override
   int get pageCount => _document.pages.length;

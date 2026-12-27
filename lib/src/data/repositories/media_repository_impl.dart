@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../../domain/entities/source_file.dart';
 import '../../domain/repositories/interview_repository.dart';
@@ -39,16 +40,17 @@ class MediaRepositoryImpl implements MediaRepository {
   }
 
   Stream<double> _fetch(String url, File target) async* {
-    final client = HttpClient();
+    final client = http.Client();
     final sink = target.openWrite();
     try {
-      final response = await (await client.getUrl(Uri.parse(url))).close();
-      if (response.statusCode != HttpStatus.ok) throw HttpException('받기 실패 ${response.statusCode}');
+      final response = await client.send(http.Request('GET', Uri.parse(url)));
+      if (response.statusCode != 200) throw http.ClientException('받기 실패 ${response.statusCode}');
+      final length = response.contentLength ?? 0;
       var received = 0;
-      await for (final bytes in response) {
+      await for (final bytes in response.stream) {
         sink.add(bytes);
         received += bytes.length;
-        if (response.contentLength > 0) yield received / response.contentLength;
+        if (length > 0) yield received / length;
       }
       await sink.flush();
     } finally {

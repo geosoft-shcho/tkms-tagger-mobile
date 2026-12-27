@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -49,7 +50,7 @@ class FileImportRepositoryImpl implements FileImportRepository {
   @override
   Future<List<NewFile>> open({required String userId, required String baseName}) async {
     _userId = userId;
-    if (Platform.isAndroid) {
+    if (!kIsWeb && Platform.isAndroid) {
       final lost = await _imagePicker.retrieveLostData();
       for (final (index, shot) in (lost.files ?? const <XFile>[]).indexed) {
         await _keep(shot, '${baseName}_${index + 1}');
@@ -69,9 +70,14 @@ class FileImportRepositoryImpl implements FileImportRepository {
   /// 시스템이 지울 수 있는 임시 폴더에서 바로 꺼낸다.
   Future<NewFile> _keep(XFile shot, String baseName) async {
     await _captureDirectory.create(recursive: true);
-    final extension = shot.path.split('.').last.toLowerCase();
-    final kept = await File(shot.path).copy('${_captureDirectory.path}/$baseName.$extension');
-    await File(shot.path).delete();
+    final extension = shot.name.split('.').last.toLowerCase();
+    final kept = File('${_captureDirectory.path}/$baseName.$extension');
+    if (kIsWeb) {
+      await kept.writeAsBytes(await shot.readAsBytes());
+    } else {
+      await File(shot.path).copy(kept.path);
+      await File(shot.path).delete();
+    }
     return _toNewFile(kept);
   }
 

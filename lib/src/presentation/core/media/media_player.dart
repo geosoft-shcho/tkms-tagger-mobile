@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
+
+import 'web_media.dart';
 
 typedef OpenPlayer = Future<MediaPlayer> Function(String path, {required bool isAudio});
 
@@ -36,14 +39,14 @@ abstract class MediaPlayer extends ChangeNotifier {
 Future<MediaPlayer> openMediaPlayer(String path, {required bool isAudio}) async {
   if (isAudio) {
     final player = AudioPlayer();
-    await player.setFilePath(path);
+    await (kIsWeb ? player.setUrl('${await createWebMediaUrl(path)}') : player.setFilePath(path));
     return _AudioMediaPlayer(player);
   }
   // 원본 재생과 답변 녹화가 서로 끊지 않게 한다.
-  final controller = VideoPlayerController.file(
-    File(path),
-    videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-  );
+  final options = VideoPlayerOptions(mixWithOthers: true);
+  final controller = kIsWeb
+      ? VideoPlayerController.networkUrl(await createWebMediaUrl(path), videoPlayerOptions: options)
+      : VideoPlayerController.file(File(path), videoPlayerOptions: options);
   try {
     await controller.initialize();
   } on Object {

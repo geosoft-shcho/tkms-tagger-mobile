@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../preview/screen_orientations.dart';
 import '../themes/app_theme.dart';
 
 /// 화면 상태에 따라 허용하는 기기 방향을 바꾸고, 동영상 전체 화면을 보여준다.
@@ -34,9 +35,8 @@ class OrientationGuard extends StatefulWidget {
   });
 
   /// 스플래시, 로그인, 동영상이 없는 화면의 방향
-  static void applyDefault({required bool isPhone}) => unawaited(
-        SystemChrome.setPreferredOrientations(isPhone ? const [DeviceOrientation.portraitUp] : const []),
-      );
+  static void applyDefault({required bool isPhone}) =>
+      setScreenOrientations(isPhone ? const [DeviceOrientation.portraitUp] : const []);
 
   @override
   State<OrientationGuard> createState() => _OrientationGuardState();
@@ -77,7 +77,7 @@ class _OrientationGuardState extends State<OrientationGuard> {
     if (!widget.isActive) return;
     if (_applied?.join() != orientations.join()) {
       _applied = orientations;
-      unawaited(SystemChrome.setPreferredOrientations(orientations));
+      setScreenOrientations(orientations);
     }
     if (_wasFullscreen != isFullscreen) {
       _wasFullscreen = isFullscreen;

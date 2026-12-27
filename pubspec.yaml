@@ -27,6 +27,10 @@ dependencies:
   record: ^6.1.1
   just_audio: ^0.10.6
   waveform_pro: ^1.1.5
+  # 웹 개발용 실행에도 쓰는 통신, 메모리 파일, 파일 주소
+  http: ^1.7.0
+  file: ^7.0.1
+  cross_file: ^0.3.5
   connectrpc: ^1.0.0
   protobuf: ^4.2.0
   fixnum: ^1.1.1

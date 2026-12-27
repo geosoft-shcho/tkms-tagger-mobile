@@ -46,6 +46,15 @@ class TusServerTest(unittest.TestCase):
     def offset(self, location):
         return int(self.call("HEAD", location)[1]["Upload-Offset"])
 
+    def test_allows_only_local_web_origins(self):
+        status, headers, _ = self.call("OPTIONS", "/tus/files", {"Origin": "http://localhost:8090"})
+        self.assertEqual(status, 204)
+        self.assertEqual(headers["Access-Control-Allow-Origin"], "http://localhost:8090")
+        self.assertIn("Upload-Metadata", headers["Access-Control-Allow-Headers"])
+        for origin in ("https://example.com", "http://localhost.example.com"):
+            _, headers, _ = self.call("GET", "/health", {"Origin": origin})
+            self.assertNotIn("Access-Control-Allow-Origin", headers)
+
     def test_uploads_in_chunks_and_downloads(self):
         location = self.create()
         self.assertEqual(self.patch(location, 0, DATA[:5000])[0], 204)

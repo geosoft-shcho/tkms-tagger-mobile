@@ -1,12 +1,11 @@
 {
-    "name": "tkms_tagger_mobile",
-    "short_name": "tkms_tagger_mobile",
+    "name": "TKMS Tagger",
+    "short_name": "TKMS Tagger",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "description": "TKMS Tagger 개발용 웹 실행",
     "prefer_related_applications": false,
     "icons": [
         {

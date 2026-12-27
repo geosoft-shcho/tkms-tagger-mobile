@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../data/datasources/remote/mock_server.dart';
+import '../../../data/datasources/remote/upload_client.dart';
 import '../../../data/repositories/auth_repository_impl.dart';
 import '../../../data/repositories/file_import_repository_impl.dart';
 import '../../../data/repositories/interview_repository_impl.dart';
@@ -36,6 +38,7 @@ final GetIt locator = GetIt.instance;
 void registerRepositories({required Directory root, required String baseUrl}) {
   final server = MockServer(NetworkRepositoryImpl.checkConnected);
   final interviewRepository = InterviewRepositoryImpl(root);
+  final uploadClient = kIsWeb ? WebUploadClient(root) : BackgroundUploadClient();
   locator
     ..registerSingleton<AuthRepository>(AuthRepositoryImpl(server))
     ..registerSingleton<SettingsRepository>(SettingsRepositoryImpl())
@@ -43,7 +46,7 @@ void registerRepositories({required Directory root, required String baseUrl}) {
     ..registerSingleton<TranscriptionRepository>(TranscriptionRepositoryImpl(server))
     ..registerSingleton<InterviewRepository>(interviewRepository)
     ..registerSingleton<MediaRepository>(MediaRepositoryImpl(server, interviewRepository, baseUrl))
-    ..registerSingleton<TransferRepository>(TransferRepositoryImpl(root, server, baseUrl))
+    ..registerSingleton<TransferRepository>(TransferRepositoryImpl(root, server, baseUrl, uploadClient))
     ..registerSingleton<FileImportRepository>(FileImportRepositoryImpl(root))
     ..registerSingleton<OpenPlayer>(openMediaPlayer)
     ..registerSingleton<CreateRecorder>(createAnswerRecorder);

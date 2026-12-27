@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:http/http.dart' as http;
 
 import '../../domain/repositories/network_repository.dart';
 
@@ -9,7 +9,7 @@ class NetworkRepositoryImpl implements NetworkRepository {
   static const Duration PING_TIMEOUT = Duration(seconds: 10);
 
   final Uri _healthUrl;
-  final HttpClient _client = HttpClient()..connectionTimeout = PING_TIMEOUT;
+  final http.Client _client = http.Client();
 
   NetworkRepositoryImpl(String baseUrl) : _healthUrl = Uri.parse('$baseUrl/health');
 
@@ -25,11 +25,9 @@ class NetworkRepositoryImpl implements NetworkRepository {
   Future<Duration?> ping() async {
     final stopwatch = Stopwatch()..start();
     try {
-      final request = await _client.getUrl(_healthUrl);
-      final response = await request.close().timeout(PING_TIMEOUT);
-      await response.drain<void>();
-      return response.statusCode == HttpStatus.ok ? stopwatch.elapsed : null;
-    } on IOException {
+      final response = await _client.get(_healthUrl).timeout(PING_TIMEOUT);
+      return response.statusCode == 200 ? stopwatch.elapsed : null;
+    } on http.ClientException {
       return null;
     } on TimeoutException {
       return null;

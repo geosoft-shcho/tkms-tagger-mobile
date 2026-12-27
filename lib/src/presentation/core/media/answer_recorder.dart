@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../../../domain/entities/annotation.dart';
+import 'web_media.dart';
 
 enum RecordFailure { denied, startFailed }
 
@@ -50,6 +52,7 @@ class _CameraAnswerRecorder implements AnswerRecorder {
     'AudioAccessRestricted',
   };
 
+  final Stopwatch _stopwatch = Stopwatch();
   CameraController? _controller;
   bool _isClosed = false;
 
@@ -97,6 +100,9 @@ class _CameraAnswerRecorder implements AnswerRecorder {
   Future<void> start() async {
     try {
       await _controller!.startVideoRecording();
+      _stopwatch
+        ..reset()
+        ..start();
     } on CameraException {
       throw const RecordException(RecordFailure.startFailed);
     }
@@ -105,7 +111,10 @@ class _CameraAnswerRecorder implements AnswerRecorder {
   @override
   Future<String> stop() async {
     try {
-      return (await _controller!.stopVideoRecording()).path;
+      final recording = await _controller!.stopVideoRecording();
+      if (!kIsWeb) return recording.path;
+      final extension = (recording.mimeType ?? '').contains('mp4') ? 'mp4' : 'webm';
+      return await saveWebRecording(recording, extension: extension, duration: _stopwatch.elapsed);
     } on CameraException {
       throw const RecordException(RecordFailure.startFailed);
     }
@@ -114,7 +123,8 @@ class _CameraAnswerRecorder implements AnswerRecorder {
   @override
   Widget? buildPreview() {
     final controller = _controller;
-    return controller == null ? null : CameraPreview(controller);
+    if (controller == null) return null;
+    return kIsWeb ? _WebCameraPreview(controller) : CameraPreview(controller);
   }
 
   @override
@@ -126,6 +136,41 @@ class _CameraAnswerRecorder implements AnswerRecorder {
       await controller?.dispose();
     });
   }
+}
+
+/// 화면 배치가 바뀌어 다시 붙으면 브라우저가 카메라 화면을 멈추므로 다시 재생한다.
+class _WebCameraPreview extends StatefulWidget {
+  final CameraController controller;
+
+  const _WebCameraPreview(this.controller);
+
+  @override
+  State<_WebCameraPreview> createState() => _WebCameraPreviewState();
+}
+
+class _WebCameraPreviewState extends State<_WebCameraPreview> {
+  /// 화면이 실제로 붙은 뒤에 멈추므로 그보다 늦게 재생한다.
+  static const Duration _ATTACH_DELAY = Duration(milliseconds: 300);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_replay());
+  }
+
+  Future<void> _replay() async {
+    await Future<void>.delayed(_ATTACH_DELAY);
+    if (!mounted) return;
+    try {
+      await widget.controller.pausePreview();
+      await widget.controller.resumePreview();
+    } on CameraException {
+      // 그사이 카메라를 닫았으면 할 일이 없다.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => CameraPreview(widget.controller);
 }
 
 class _AudioAnswerRecorder implements AnswerRecorder {
@@ -149,8 +194,9 @@ class _AudioAnswerRecorder implements AnswerRecorder {
 
   @override
   Future<void> start() async {
-    final folder = await getTemporaryDirectory();
-    final path = '${folder.path}/answer_${DateTime.now().millisecondsSinceEpoch}.wav';
+    // 웹은 경로를 쓰지 않고 멈출 때 주소를 돌려준다.
+    final folder = kIsWeb ? '' : (await getTemporaryDirectory()).path;
+    final path = '$folder/answer_${DateTime.now().millisecondsSinceEpoch}.wav';
     try {
       await _recorder.start(_CONFIG, path: path);
     } on Exception {
@@ -161,6 +207,7 @@ class _AudioAnswerRecorder implements AnswerRecorder {
   @override
   Future<String> stop() async {
     final path = await _recorder.stop();
+    if (kIsWeb && path != null) return saveWebRecording(XFile(path), extension: 'wav', duration: Duration.zero);
     if (path == null || !File(path).existsSync()) throw const RecordException(RecordFailure.startFailed);
     return path;
   }

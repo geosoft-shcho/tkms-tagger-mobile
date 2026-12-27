@@ -29,6 +29,8 @@ from urllib.parse import parse_qs, urlparse
 TUS_VERSION = "1.0.0"
 MODES = {"none", "drop", "slow", "lost", "expired", "reject", "down"}
 READ_SIZE = 64 * 1024
+# 웹 개발용 실행만 허용한다. 다른 사이트는 이 서버를 부를 수 없다.
+LOCAL_ORIGIN = re.compile(r"https?://(localhost|127\.0\.0\.1)(:\d+)?")
 RETENTION_SECONDS = 14 * 24 * 60 * 60
 
 
@@ -100,12 +102,28 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, status, headers=None, body=b""):
         self.send_response(status)
         self.send_header("Tus-Resumable", TUS_VERSION)
+        self.send_cors_headers()
         for name, value in (headers or {}).items():
             self.send_header(name, str(value))
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def send_cors_headers(self):
+        origin = self.headers.get("Origin", "")
+        if not LOCAL_ORIGIN.fullmatch(origin):
+            return
+        self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Expose-Headers", "Location, Upload-Offset, Upload-Length, Upload-Expires")
+        if self.command == "OPTIONS":
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, HEAD, PATCH")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Tus-Resumable, "
+                                                             "Upload-Length, Upload-Metadata, Upload-Offset")
+
+    def do_OPTIONS(self):
+        self.reply(204)
 
     def reply_json(self, value, status=200):
         body = json.dumps(value, ensure_ascii=False, indent=2).encode()
