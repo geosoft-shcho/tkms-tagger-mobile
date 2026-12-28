@@ -84,7 +84,7 @@ class ChoiceButton extends StatelessWidget {
             foreground: foreground,
             borderColor: isOn ? palette.primary : palette.lineStrong,
             borderWidth: isOn ? AppSizes.BORDER_STRONG : AppSizes.BORDER,
-            radius: AppSizes.TOUCH / 2,
+            radius: AppSizes.RADIUS_M,
             padding: _PADDING,
           ),
           child: Row(
