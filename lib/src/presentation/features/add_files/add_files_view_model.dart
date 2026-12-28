@@ -4,14 +4,12 @@ import 'dart:math';
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../domain/entities/asset.dart';
-import '../../../domain/entities/simulated_case.dart';
 import '../../../domain/entities/source_file.dart';
 import '../../../domain/repositories/asset_repository.dart';
 import '../../../domain/repositories/file_import_repository.dart';
 import '../../../domain/repositories/interview_repository.dart';
 import '../../../domain/use_cases/file_import_use_cases.dart';
 import '../../../domain/use_cases/interview_use_cases.dart';
-import '../../../domain/use_cases/network_use_cases.dart';
 import '../../../domain/use_cases/transfer_use_cases.dart';
 import '../../app_view_model.dart';
 import '../../navigation/app_coordinator.dart';
@@ -21,7 +19,6 @@ class AddFilesViewModel extends ChangeNotifier {
   final FileImportUseCases _fileImportUseCases;
   final InterviewUseCases _interviewUseCases;
   final TransferUseCases _transferUseCases;
-  final NetworkUseCases _networkUseCases;
   final AppViewModel _appViewModel;
   final AppCoordinator _coordinator;
   int _doneCount = 0;
@@ -38,7 +35,6 @@ class AddFilesViewModel extends ChangeNotifier {
     this._fileImportUseCases,
     this._interviewUseCases,
     this._transferUseCases,
-    this._networkUseCases,
     this._appViewModel,
     this._coordinator,
   );
@@ -68,7 +64,6 @@ class AddFilesViewModel extends ChangeNotifier {
 
   /// 취소하면 false. 권한이 없으면 [CaptureDeniedException]을 던진다.
   Future<bool> capture(CaptureKind kind) async {
-    if (_networkUseCases.simulation == SimulatedCase.cameraDenied) throw const CaptureDeniedException();
     final file = await _fileImportUseCases.capture(kind);
     if (file == null) return false;
     if (!await _fileImportUseCases.saveToGallery(file, kind)) {

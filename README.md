@@ -120,7 +120,7 @@ python3 -m venv /tmp/appicons-venv
 python3 scripts/tus_server/test_server.py         # TUS 서버
 ```
 
-디버그 빌드의 로그인 화면과 계정 메뉴에 있는 `상황 바꾸기`로 통신 끊김, 느린 통신, 권한 거부 등을 흉내 낼 수 있다. 실제 업로드 장애는 서버에서 켠다.
+통신 끊김, 느린 통신, 업로드 거부·만료 같은 장애는 로컬 TUS 서버에서 켠다. 앱에는 상황을 흉내 내는 분기를 두지 않는다.
 
 ```bash
 curl -X POST 'localhost:1080/control?mode=drop&count=2'   # none, drop, slow, lost, expired, reject, down

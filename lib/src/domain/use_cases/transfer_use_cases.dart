@@ -2,7 +2,6 @@ import 'dart:async';
 
 import '../entities/annotation.dart';
 import '../entities/interview.dart';
-import '../entities/simulated_case.dart';
 import '../entities/source_file.dart';
 import '../entities/upload.dart';
 import '../repositories/media_repository.dart';
@@ -146,8 +145,6 @@ class TransferUseCases with Observable {
   }
 
   String encodeManifest(Interview interview) => _repository.encodeManifest(interview);
-
-  Future<void> simulate(SimulatedCase simulation) => _repository.simulate(simulation);
 
   Upload? _findUpload(String key) => uploads.where((u) => u.key == key).firstOrNull;
 

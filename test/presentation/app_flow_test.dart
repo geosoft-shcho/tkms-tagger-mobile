@@ -1,7 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/data/models/session_manifest_model.dart';
-import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
 import 'package:tkms_tagger/src/domain/entities/source_file.dart';
 import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
 import 'package:tkms_tagger/src/presentation/core/themes/app_theme.dart';
@@ -201,9 +200,8 @@ void main() {
 
   appTest('파일이 없으면 추가 방법을 알려준다', (app) async {
     await app.start();
-    await app.simulate(SimulatedCase.noFiles);
     expect(find.text('파일이 없습니다'), findsOneWidget);
-  });
+  }, interviews: () => FakeInterviewRepository(interviews: []));
 
   appTest('파일 10개를 묶은 인터뷰를 준비부터 전송까지 마치고, 답변마다 자기 파일이 남는다', (app) async {
     await app.start(size: const Size(412, 1600));

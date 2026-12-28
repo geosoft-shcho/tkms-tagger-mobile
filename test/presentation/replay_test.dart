@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/data/datasources/local/sample_data.dart';
 import 'package:tkms_tagger/src/domain/entities/annotation.dart';
 import 'package:tkms_tagger/src/domain/entities/interview.dart';
-import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
+import 'package:tkms_tagger/src/domain/entities/net_condition.dart';
 import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/accordion_list.dart';
 import 'package:tkms_tagger/src/presentation/features/replay/replay_view.dart';
@@ -127,7 +127,7 @@ void main() {
 
   appTest('끊긴 동안에는 전송을 예약한다', (app) async {
     await openReplay(app);
-    await app.simulate(SimulatedCase.offline);
+    await app.causeCondition(NetCondition.offline);
     await app.tapText('전송 예약하기');
     await app.tap(find.text('전송 예약하기').last);
     expect(find.text('전송을 예약했습니다'), findsOneWidget);
@@ -137,7 +137,6 @@ void main() {
   appTest('로그인이 만료되면 보내기 전에만 다시 로그인하게 한다', (app) async {
     app.auth.refreshResult = RefreshResult.rejected;
     await openReplay(app);
-    await app.simulate(SimulatedCase.loginExpired);
     await app.tapText('TKMS로 보내기');
     if (find.text('다시 로그인해 주세요').evaluate().isEmpty) await app.tapText('보내기');
     expect(find.text('다시 로그인해 주세요'), findsOneWidget);

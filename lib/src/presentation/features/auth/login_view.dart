@@ -7,7 +7,6 @@ import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/bound_text_box.dart';
 import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/orientation_guard.dart';
-import '../../core/widgets/simulation_menu.dart';
 import '../../core/widgets/surface_card.dart';
 import 'login_view_model.dart';
 
@@ -126,7 +125,6 @@ class _LoginViewState extends State<LoginView> {
           textAlign: TextAlign.center,
           style: context.typography.caption,
         ),
-        if (kDebugMode) const SimulationMenu(),
       ];
 
   Widget _buildBrand(BuildContext context) => Column(

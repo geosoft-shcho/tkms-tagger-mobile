@@ -7,7 +7,6 @@ import '../../../domain/entities/annotation.dart';
 import '../../../domain/entities/interview.dart';
 import '../../../domain/entities/record_phase.dart';
 import '../../../domain/entities/roi.dart';
-import '../../../domain/entities/simulated_case.dart';
 import '../../../domain/entities/source_file.dart';
 import '../../../domain/entities/sync_event.dart';
 import '../../../domain/entities/time_range.dart';
@@ -28,7 +27,6 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   static const int NUDGE_MS = 100;
   static const int PIP_CORNER_COUNT = 3;
   static const Duration ELAPSED_INTERVAL = Duration(milliseconds: 200);
-  static const Duration SIMULATED_CALL_DELAY = Duration(seconds: 4);
 
   final InterviewUseCases _interviewUseCases;
   final TransferUseCases _transferUseCases;
@@ -536,7 +534,6 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
     _redoAnnotationId ??= file.findAnswer(question, interviewee)?.id;
     final startMs = _range?.startMs ?? 0;
     try {
-      _throwSimulatedFailure();
       await _openRecorder(shouldThrow: true);
       final player = slot.player;
       if (player != null) {
@@ -667,13 +664,6 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
     await recorder?.close();
   }
 
-  void _throwSimulatedFailure() {
-    if (_mode == RecordMode.audio) return;
-    final simulation = _networkUseCases.simulation;
-    if (simulation == SimulatedCase.cameraDenied) throw const RecordException(RecordFailure.denied);
-    if (simulation == SimulatedCase.recordFailure) throw const RecordException(RecordFailure.startFailed);
-  }
-
   void _startClock() {
     _syncEvents.clear();
     elapsedMs.value = 0;
@@ -681,13 +671,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
     _stopwatch
       ..reset()
       ..start();
-    _elapsedTimer = Timer.periodic(ELAPSED_INTERVAL, (_) {
-      elapsedMs.value = _stopwatch.elapsedMilliseconds;
-      final isCallSimulated = _networkUseCases.simulation == SimulatedCase.incomingCall;
-      if (isCallSimulated && _stopwatch.elapsed >= SIMULATED_CALL_DELAY) {
-        unawaited(didTapStop(isInterrupted: true));
-      }
-    });
+    _elapsedTimer = Timer.periodic(ELAPSED_INTERVAL, (_) => elapsedMs.value = _stopwatch.elapsedMilliseconds);
     _levelSubscription = _recorder!.levels.listen((level) => levels.value = [...levels.value, level]);
   }
 

@@ -1,7 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../domain/entities/simulated_case.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/remote/mock_server.dart';
@@ -51,7 +50,7 @@ class AuthRepositoryImpl implements AuthRepository {
     if (!await _server.isReachable()) throw const LoginException(LoginFailureReason.offline);
     await Future<void>.delayed(_server.latency);
     final user = _USERS_BY_LOGIN_ID[loginId];
-    if (_server.simulation == SimulatedCase.loginFailure || user == null || password != SAMPLE_PASSWORD) {
+    if (user == null || password != SAMPLE_PASSWORD) {
       throw const LoginException(LoginFailureReason.wrongCredentials);
     }
     final preferences = await SharedPreferences.getInstance();
@@ -66,8 +65,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<RefreshResult> refresh() async {
-    if (!await _server.isReachable()) return RefreshResult.unreachable;
-    return _server.simulation == SimulatedCase.loginExpired ? RefreshResult.rejected : RefreshResult.refreshed;
+    return await _server.isReachable() ? RefreshResult.refreshed : RefreshResult.unreachable;
   }
 
   @override

@@ -37,7 +37,7 @@ GoRouter createAppRouter() {
         path: AppCoordinator.LOGIN_PATH,
         pageBuilder: (context, state) => NoTransitionPage(
           child: ChangeNotifierProvider(
-            create: (_) => LoginViewModel(locator(), locator(), locator()),
+            create: (_) => LoginViewModel(locator(), locator()),
             child: const LoginView(),
           ),
         ),
@@ -45,14 +45,7 @@ GoRouter createAppRouter() {
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, shell) => NoTransitionPage(
           child: ChangeNotifierProvider(
-            create: (_) => AddFilesViewModel(
-              locator(),
-              locator(),
-              locator(),
-              locator(),
-              locator(),
-              locator(),
-            ),
+            create: (_) => AddFilesViewModel(locator(), locator(), locator(), locator(), locator()),
             child: shell,
           ),
         ),

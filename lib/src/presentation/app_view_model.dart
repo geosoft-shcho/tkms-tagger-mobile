@@ -4,7 +4,6 @@ import 'package:fluent_ui/fluent_ui.dart';
 
 import '../domain/entities/interview.dart';
 import '../domain/entities/net_condition.dart';
-import '../domain/entities/simulated_case.dart';
 import '../domain/entities/upload.dart';
 import '../domain/entities/user.dart';
 import '../domain/repositories/interview_repository.dart';
@@ -51,8 +50,6 @@ class AppViewModel extends ChangeNotifier {
   User? get user => _authUseCases.user;
 
   NetCondition get condition => _networkUseCases.condition;
-
-  SimulatedCase get simulation => _networkUseCases.simulation;
 
   int get pendingCount => _transferUseCases.pendingCount;
 
@@ -135,12 +132,6 @@ class AppViewModel extends ChangeNotifier {
   void didTapShowInterview(String interviewId) {
     _interviewUseCases.openInterviewWithId(interviewId);
     _coordinator.go(AppStep.replay);
-  }
-
-  /// 개발용 `상황 바꾸기`
-  Future<void> didTapSimulation(SimulatedCase simulation) async {
-    await _networkUseCases.simulate(simulation);
-    await _authUseCases.refresh();
   }
 
   void _handleAuthChange() {

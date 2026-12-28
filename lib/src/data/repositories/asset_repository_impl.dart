@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import '../../domain/entities/asset.dart';
-import '../../domain/entities/simulated_case.dart';
 import '../../domain/repositories/asset_repository.dart';
 import '../datasources/local/sample_data.dart';
 import '../datasources/remote/mock_server.dart';
@@ -19,7 +18,6 @@ class AssetRepositoryImpl implements AssetRepository {
   Future<AssetPage> fetchAssets({String query = '', String? pageToken}) async {
     if (!await _server.isReachable()) throw const AssetException();
     await Future<void>.delayed(_server.latency);
-    if (_server.simulation == SimulatedCase.noFiles) return const AssetPage(assets: []);
     final keyword = query.toLowerCase();
     final matched = [
       for (final asset in SampleData.assets(_now()))

@@ -5,12 +5,10 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:background_downloader/tus.dart';
 
 import '../../domain/entities/interview.dart';
-import '../../domain/entities/simulated_case.dart';
 import '../../domain/entities/upload.dart';
 import '../../domain/repositories/transfer_repository.dart';
 import '../datasources/local/crc32.dart';
 import '../datasources/local/json_file.dart';
-import '../datasources/remote/mock_server.dart';
 import '../datasources/remote/upload_client.dart';
 import '../models/session_manifest_model.dart';
 import '../models/upload_model.dart';
@@ -21,7 +19,6 @@ class TransferRepositoryImpl implements TransferRepository {
   static const int SUB_TASK_RETRY_COUNT = 10;
   static const Set<int> REJECTED_CODES = {400, 413, 415};
   static const Set<int> EXPIRED_CODES = {404, 410};
-  static const Duration SIMULATED_REJECT_DELAY = Duration(seconds: 1);
   static const int _BYTES_PER_MEGABYTE = 1000 * 1000;
 
   /// 작을수록 먼저 보낸다: 세션 정보, 답변, 원본
@@ -32,20 +29,18 @@ class TransferRepositoryImpl implements TransferRepository {
   };
 
   final Directory _root;
-  final MockServer _server;
   final String _baseUrl;
   final UploadClient _client;
   final StreamController<void> _changes = StreamController<void>.broadcast();
   final StreamController<int> _speeds = StreamController<int>.broadcast();
   final Map<String, Upload> _uploadsByKey = {};
-  final Set<String> _simulatedRejectKeys = {};
   bool _isDownloaderReady = false;
   String _userId = '';
   String _createdBy = '';
   int _lastUploadNumber = 0;
   Future<void> _lastWrite = Future.value();
 
-  TransferRepositoryImpl(this._root, this._server, this._baseUrl, this._client);
+  TransferRepositoryImpl(this._root, this._baseUrl, this._client);
 
   File get _recordFile => File('${_root.path}/users/$_userId/uploads.json');
 
@@ -130,7 +125,6 @@ class TransferRepositoryImpl implements TransferRepository {
 
   @override
   Future<void> resumeWaiting() async {
-    if (_server.isBlocked) return;
     final activeIds = await _client.fetchActiveIds();
     for (final upload in uploads) {
       if (upload.isPending && !activeIds.contains(upload.uploadId)) await _enqueue(upload);
@@ -160,29 +154,6 @@ class TransferRepositoryImpl implements TransferRepository {
           ],
         ],
       );
-
-  @override
-  Future<void> simulate(SimulatedCase simulation) async {
-    _server.simulation = simulation;
-    for (final key in simulation == SimulatedCase.rejected ? const <String>[] : _simulatedRejectKeys.toList()) {
-      final upload = _uploadsByKey[key];
-      if (upload != null) _replace(upload.copyWith(status: UploadStatus.waiting));
-      _simulatedRejectKeys.remove(key);
-    }
-    if (_server.isBlocked) {
-      final pending = [for (final upload in uploads) if (upload.isPending) upload];
-      for (final upload in pending) {
-        _replace(upload.copyWith(status: UploadStatus.waiting));
-      }
-      await _client.cancel([for (final upload in pending) upload.uploadId]);
-      return;
-    }
-    if (simulation == SimulatedCase.expired) {
-      final answer = uploads.where((u) => u.kind == UploadKind.answer).lastOrNull;
-      if (answer != null) await _restart(answer, isExpired: true);
-    }
-    await resumeWaiting();
-  }
 
   Future<void> _add({
     required String key,
@@ -226,14 +197,6 @@ class TransferRepositoryImpl implements TransferRepository {
   }
 
   Future<void> _enqueue(Upload upload) async {
-    if (_server.isBlocked) return;
-    if (_server.simulation == SimulatedCase.rejected) {
-      await Future<void>.delayed(SIMULATED_REJECT_DELAY);
-      if (_uploadsByKey[upload.key]?.uploadId != upload.uploadId) return;
-      _simulatedRejectKeys.add(upload.key);
-      _replace(upload.copyWith(status: UploadStatus.rejected));
-      return;
-    }
     final separatorIndex = upload.path.lastIndexOf('/');
     final fileName = upload.path.substring(separatorIndex + 1);
     await _client.enqueue(TusUploadTask.create(

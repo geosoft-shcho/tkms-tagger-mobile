@@ -2,7 +2,8 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
+import 'package:tkms_tagger/src/domain/entities/net_condition.dart';
+import 'package:tkms_tagger/src/domain/entities/upload.dart';
 import 'package:tkms_tagger/src/domain/repositories/asset_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/file_import_repository.dart';
@@ -13,6 +14,7 @@ import 'package:tkms_tagger/src/domain/repositories/settings_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/transcription_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/transfer_repository.dart';
 import 'package:tkms_tagger/src/domain/use_cases/interview_use_cases.dart';
+import 'package:tkms_tagger/src/domain/use_cases/network_use_cases.dart';
 import 'package:tkms_tagger/src/presentation/app_view_model.dart';
 import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
 import 'package:tkms_tagger/src/presentation/core/media/answer_recorder.dart';
@@ -37,6 +39,7 @@ class AppHarness {
   final FakeNetworkRepository network = FakeNetworkRepository();
   final FakeInterviewRepository interviews;
   final List<List<Object?>> orientations = [];
+  DateTime _now = DateTime(2026, 12, 28, 9);
 
   AppHarness(this.tester, {FakeInterviewRepository? interviews})
       : interviews = interviews ?? FakeInterviewRepository();
@@ -46,6 +49,11 @@ class AppHarness {
   AppViewModel get appViewModel => locator();
 
   AppCoordinator get coordinator => locator();
+
+  NetworkUseCases get networkUseCases => locator();
+
+  /// 통신 판정이 쓰는 시각. [elapse]로만 흐른다.
+  DateTime now() => _now;
 
   Future<void> start({Size size = PHONE, double textScale = 1}) async {
     FakePlayer.reset();
@@ -71,7 +79,7 @@ class AppHarness {
       ..registerSingleton<AssetRepository>(assets)
       ..registerSingleton<OpenPlayer>(FakePlayer.open)
       ..registerSingleton<CreateRecorder>(FakeRecorder.new);
-    registerUseCases();
+    registerUseCases(now: now);
     await tester.pumpWidget(const TaggerApp());
     await appViewModel.start();
     await settle();
@@ -95,8 +103,45 @@ class AppHarness {
     await settle();
   }
 
-  Future<void> simulate(SimulatedCase simulation) async {
-    await appViewModel.didTapSimulation(simulation);
+  /// 통신 판정의 시각을 흘리고, 판정이 다시 돌 만큼 화면도 흘린다.
+  Future<void> elapse(Duration duration) async {
+    _now = _now.add(duration);
+    await tester.pump(NetworkUseCases.TICK_INTERVAL);
+  }
+
+  /// 가짜 연결, 핑 응답, 업로드 상태로 [condition]을 만든다. 거부와 보관 만료는 올리는 답변이 있어야 한다.
+  Future<void> causeCondition(NetCondition condition) async {
+    switch (condition) {
+      case NetCondition.offline:
+        network.connectivityController.add(false);
+        await tester.pump();
+        await elapse(NetSnapshot.OFFLINE_DELAY);
+      case NetCondition.serverUnreachable:
+        network.response = null;
+        for (var i = 0; i < NetSnapshot.UNREACHABLE_PING_COUNT; i++) {
+          await networkUseCases.checkServer();
+        }
+      case NetCondition.rejected:
+        transfer.finish((u) => u.kind == UploadKind.answer, UploadStatus.rejected);
+      case NetCondition.expired:
+        transfer.expire((u) => u.kind == UploadKind.answer);
+      case NetCondition.unstable:
+        for (var i = 0; i <= NetSnapshot.UNSTABLE_RECONNECT_COUNT; i++) {
+          network.connectivityController
+            ..add(false)
+            ..add(true);
+        }
+      case NetCondition.slow:
+        network.response = NetSnapshot.SLOW_RESPONSE * 2;
+        await networkUseCases.checkServer();
+      case NetCondition.recovering:
+        await causeCondition(NetCondition.serverUnreachable);
+        await elapse(NetSnapshot.MIN_HOLD);
+        network.response = const Duration(milliseconds: 20);
+        await networkUseCases.checkServer();
+      case NetCondition.normal:
+        break;
+    }
     await settle();
   }
 

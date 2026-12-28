@@ -5,7 +5,6 @@ import 'package:tkms_tagger/src/data/datasources/local/sample_data.dart';
 import 'package:tkms_tagger/src/domain/entities/annotation.dart';
 import 'package:tkms_tagger/src/domain/entities/asset.dart';
 import 'package:tkms_tagger/src/domain/entities/interview.dart';
-import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
 import 'package:tkms_tagger/src/domain/entities/source_file.dart';
 import 'package:tkms_tagger/src/domain/entities/upload.dart';
 import 'package:tkms_tagger/src/domain/entities/user.dart';
@@ -239,8 +238,16 @@ class FakeTransferRepository implements TransferRepository {
   }
 
   void finish(bool Function(Upload upload) test, [UploadStatus status = UploadStatus.done]) {
-    for (final upload in uploads.where(test)) {
+    for (final upload in uploadsByKey.values.where(test).toList()) {
       uploadsByKey[upload.key] = upload.copyWith(status: status);
+    }
+    _changes.add(null);
+  }
+
+  /// 서버 보관 기간이 지나 처음부터 다시 올리는 것과 같다.
+  void expire(bool Function(Upload upload) test) {
+    for (final upload in uploadsByKey.values.where(test).toList()) {
+      uploadsByKey[upload.key] = upload.copyWith(status: UploadStatus.waiting, isRestarted: true);
     }
     _changes.add(null);
   }
@@ -258,9 +265,6 @@ class FakeTransferRepository implements TransferRepository {
 
   @override
   String encodeManifest(Interview interview) => '{"session_id": "${interview.id}"}';
-
-  @override
-  Future<void> simulate(SimulatedCase simulation) async {}
 }
 
 /// 시간이 저절로 흐르지 않는 재생기

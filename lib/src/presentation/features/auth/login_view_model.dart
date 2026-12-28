@@ -1,21 +1,18 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
-import '../../../domain/entities/simulated_case.dart';
 import '../../../domain/repositories/auth_repository.dart';
 import '../../../domain/use_cases/auth_use_cases.dart';
-import '../../../domain/use_cases/network_use_cases.dart';
 import '../../navigation/app_coordinator.dart';
 
 class LoginViewModel extends ChangeNotifier {
   final AuthUseCases _authUseCases;
-  final NetworkUseCases _networkUseCases;
   final AppCoordinator _coordinator;
   bool _isLoggingIn = false;
   bool _isPasswordVisible = false;
   String? _errorMessage;
   bool _isDisposed = false;
 
-  LoginViewModel(this._authUseCases, this._networkUseCases, this._coordinator);
+  LoginViewModel(this._authUseCases, this._coordinator);
 
   bool get isLoggingIn => _isLoggingIn;
 
@@ -38,9 +35,6 @@ class LoginViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       await _authUseCases.login(loginId: loginId, password: password);
-      if (_networkUseCases.simulation == SimulatedCase.loginExpired) {
-        await _networkUseCases.simulate(SimulatedCase.normal);
-      }
       _coordinator.navigate(_coordinator.pathAfterLogin);
     } on LoginException catch (error) {
       _errorMessage = switch (error.reason) {

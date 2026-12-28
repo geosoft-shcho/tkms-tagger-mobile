@@ -1,5 +1,4 @@
 import '../entities/interview.dart';
-import '../entities/simulated_case.dart';
 import '../entities/upload.dart';
 
 abstract class TransferRepository {
@@ -34,6 +33,4 @@ abstract class TransferRepository {
 
   /// 서버로 보낼 세션 정보
   String encodeManifest(Interview interview);
-
-  Future<void> simulate(SimulatedCase simulation);
 }

@@ -48,15 +48,15 @@ void registerRepositories({required Directory root, required String baseUrl}) {
     ..registerSingleton<TranscriptionRepository>(TranscriptionRepositoryImpl(server))
     ..registerSingleton<InterviewRepository>(interviewRepository)
     ..registerSingleton<MediaRepository>(MediaRepositoryImpl(server, interviewRepository, baseUrl))
-    ..registerSingleton<TransferRepository>(TransferRepositoryImpl(root, server, baseUrl, uploadClient))
+    ..registerSingleton<TransferRepository>(TransferRepositoryImpl(root, baseUrl, uploadClient))
     ..registerSingleton<FileImportRepository>(FileImportRepositoryImpl(root))
     ..registerSingleton<AssetRepository>(AssetRepositoryImpl(server))
     ..registerSingleton<OpenPlayer>(openMediaPlayer)
     ..registerSingleton<CreateRecorder>(createAnswerRecorder);
 }
 
-/// 화면이 함께 쓰는 동작
-void registerUseCases() {
+/// 화면이 함께 쓰는 동작. 테스트는 [now]로 통신 판정의 시각을 정한다.
+void registerUseCases({DateTime Function() now = DateTime.now}) {
   locator
     ..registerSingleton(BrowseUseCases())
     ..registerSingleton(AuthUseCases(locator()))
@@ -65,7 +65,7 @@ void registerUseCases() {
     ..registerSingleton(
       TransferUseCases(locator(), locator(), locator(), locator<InterviewUseCases>()),
     )
-    ..registerSingleton(NetworkUseCases(locator(), locator<TransferUseCases>()))
+    ..registerSingleton(NetworkUseCases(locator(), locator<TransferUseCases>(), now: now))
     ..registerSingleton(AppCoordinator())
     ..registerSingleton(AppViewModel(
       locator(),

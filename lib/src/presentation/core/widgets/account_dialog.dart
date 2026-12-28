@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../app_view_model.dart';
 import 'app_buttons.dart';
 import 'app_dialog.dart';
-import 'simulation_menu.dart';
 
 class AccountDialog extends StatelessWidget {
   const AccountDialog({super.key});
@@ -29,7 +28,6 @@ class AccountDialog extends StatelessWidget {
             viewModel.didTapLogout();
           },
         ),
-        if (kDebugMode) const SimulationMenu(),
       ],
     );
   }

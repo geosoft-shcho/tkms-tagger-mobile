@@ -2,7 +2,6 @@ import 'dart:async';
 
 import '../../../domain/entities/interview.dart';
 import '../../../domain/entities/net_condition.dart';
-import '../../../domain/entities/simulated_case.dart';
 import '../../../domain/entities/source_file.dart';
 import '../../../domain/use_cases/browse_use_cases.dart';
 import '../../../domain/use_cases/interview_use_cases.dart';
@@ -45,8 +44,7 @@ class HomeViewModel extends StepViewModel {
 
   NetCondition get condition => _networkUseCases.condition;
 
-  bool get hasNoFiles =>
-      _interviewUseCases.interviews.isEmpty || _networkUseCases.simulation == SimulatedCase.noFiles;
+  bool get hasNoFiles => _interviewUseCases.interviews.isEmpty;
 
   String? get openInterviewTitle => _interviewUseCases.openInterview?.info.title;
 
