@@ -30,6 +30,11 @@ abstract class AnswerRecorder {
 
   Future<void> start();
 
+  /// 같은 파일에 이어 녹화할 수 있게 멈춘다.
+  Future<void> pause();
+
+  Future<void> resume();
+
   /// 임시 파일 경로
   Future<String> stop();
 
@@ -110,6 +115,26 @@ class _CameraAnswerRecorder implements AnswerRecorder {
       _stopwatch
         ..reset()
         ..start();
+    } on CameraException {
+      throw const RecordException(RecordFailure.startFailed);
+    }
+  }
+
+  @override
+  Future<void> pause() async {
+    try {
+      await _controller!.pauseVideoRecording();
+      _stopwatch.stop();
+    } on CameraException {
+      throw const RecordException(RecordFailure.startFailed);
+    }
+  }
+
+  @override
+  Future<void> resume() async {
+    try {
+      await _controller!.resumeVideoRecording();
+      _stopwatch.start();
     } on CameraException {
       throw const RecordException(RecordFailure.startFailed);
     }
@@ -206,6 +231,24 @@ class _AudioAnswerRecorder implements AnswerRecorder {
     final path = '$folder/answer_${DateTime.now().millisecondsSinceEpoch}.wav';
     try {
       await _recorder.start(_CONFIG, path: path);
+    } on Exception {
+      throw const RecordException(RecordFailure.startFailed);
+    }
+  }
+
+  @override
+  Future<void> pause() async {
+    try {
+      await _recorder.pause();
+    } on Exception {
+      throw const RecordException(RecordFailure.startFailed);
+    }
+  }
+
+  @override
+  Future<void> resume() async {
+    try {
+      await _recorder.resume();
     } on Exception {
       throw const RecordException(RecordFailure.startFailed);
     }

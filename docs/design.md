@@ -90,9 +90,10 @@ lib/src/
 ```
 idle → preparing → recording → saving → done
           └→ error ←────────────┘       └→ preparing(다시 녹화) / idle(다음 질문)
+                     recording ⇄ paused → saving
 ```
 
-`preparing`, `recording`, `saving` 동안 파일 전환, 화면 이동, 방향 전환을 막는다. 앱이 가려지면 그때까지 녹화한 것을 저장한다.
+`preparing`, `recording`, `paused`, `saving` 동안 파일 전환, 화면 이동, 방향 전환을 막는다. `paused`는 같은 답변 파일에 이어 녹화하려고 녹화기와 원본을 함께 멈춘 상태이고, 멈춘 시간은 답변 시각에 들어가지 않는다. 앱이 가려지면 그때까지 녹화한 것을 저장한다.
 
 **인터뷰** (`InterviewStatus`)
 

@@ -76,6 +76,10 @@ void main() {
     expect(RecordPhase.preparing.canMoveTo(RecordPhase.error), isTrue);
     expect(RecordPhase.recording.canMoveTo(RecordPhase.idle), isFalse);
     expect(RecordPhase.recording.canMoveTo(RecordPhase.saving), isTrue);
+    expect(RecordPhase.recording.canMoveTo(RecordPhase.paused), isTrue);
+    expect(RecordPhase.paused.canMoveTo(RecordPhase.recording), isTrue);
+    expect(RecordPhase.paused.canMoveTo(RecordPhase.saving), isTrue);
+    expect(RecordPhase.paused.canMoveTo(RecordPhase.idle), isFalse);
     expect(RecordPhase.done.canMoveTo(RecordPhase.preparing), isTrue);
   });
 

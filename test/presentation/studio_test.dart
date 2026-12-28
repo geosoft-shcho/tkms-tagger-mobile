@@ -49,6 +49,44 @@ void main() {
     expect(app.interviewUseCases.openInterview!.annotations.single.mode, RecordMode.videoAudio);
   });
 
+  appTest('녹화를 잠시 멈추면 시간과 원본이 멈추고, 이어서 녹화하면 원본도 다시 재생한다', (app) async {
+    await openStudio(app);
+    await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    final player = FakePlayer.openPlayers.single;
+    expect(player.isPlaying, isTrue);
+    await app.tapText('잠시 멈춤');
+    expect(find.textContaining('일시정지 '), findsOneWidget);
+    expect(player.isPlaying, isFalse);
+    final elapsedMs = studioOf(app).elapsedMs.value;
+    await app.settle(const Duration(seconds: 2));
+    expect(studioOf(app).elapsedMs.value, elapsedMs);
+    await app.tapText('이어서 녹화');
+    await app.settle(const Duration(seconds: 1));
+    expect(player.isPlaying, isTrue);
+    expect(studioOf(app).elapsedMs.value, greaterThan(elapsedMs));
+    await app.tapText('녹화 끝내기');
+    expect(app.interviewUseCases.openInterview!.annotations, hasLength(1));
+    expect(find.text('답변을 저장했습니다.'), findsOneWidget);
+  });
+
+  appTest('멈춘 채로 앱이 가려지면 그때까지 녹화한 것을 저장한다', (app) async {
+    await openStudio(app);
+    await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    await app.tapText('잠시 멈춤');
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      app.tester.binding.handleAppLifecycleStateChanged(state);
+      await app.settle();
+    }
+    expect(app.interviewUseCases.openInterview!.annotations, hasLength(1));
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      app.tester.binding.handleAppLifecycleStateChanged(state);
+      await app.settle();
+    }
+    expect(find.textContaining('녹화가 중단됐습니다'), findsOneWidget);
+  });
+
   appTest('음성만 녹음하면 카메라를 고르지 않는다', (app) async {
     await openStudio(app);
     await app.tapNamed('음성만 녹음');

@@ -343,6 +343,12 @@ class FakeRecorder implements AnswerRecorder {
   }
 
   @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> resume() async {}
+
+  @override
   Future<String> stop() async => '/fake/temporary.${mode == RecordMode.audio ? 'wav' : 'mp4'}';
 
   @override

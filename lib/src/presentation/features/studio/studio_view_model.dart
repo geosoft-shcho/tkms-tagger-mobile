@@ -58,6 +58,9 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   bool _isDenied = false;
   bool _isInterrupted = false;
 
+  /// 멈출 때 원본이 재생 중이었으면 이어서 녹화할 때 다시 재생한다.
+  bool _shouldResumeSource = false;
+
   String? _loadedInterviewId;
   String? _loadedFileKey;
   int _questionIndex = 0;
@@ -140,6 +143,8 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   RecordPhase get phase => _phase;
 
   bool get isRecording => _phase.isBusy;
+
+  bool get isPaused => _phase == RecordPhase.paused;
 
   bool get isDone => _phase == RecordPhase.done;
 
@@ -550,8 +555,38 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
     return didTapRecord();
   }
 
+  Future<void> didTapPause() async {
+    if (_phase != RecordPhase.recording) return;
+    try {
+      await _recorder!.pause();
+    } on RecordException {
+      await didTapStop(isInterrupted: true);
+      return;
+    }
+    _stopwatch.stop();
+    final player = slot.player;
+    _shouldResumeSource = player?.isPlaying ?? false;
+    await player?.pause();
+    _log();
+    _setPhase(RecordPhase.paused);
+  }
+
+  Future<void> didTapResume() async {
+    if (_phase != RecordPhase.paused) return;
+    try {
+      await _recorder!.resume();
+    } on RecordException {
+      await didTapStop(isInterrupted: true);
+      return;
+    }
+    _stopwatch.start();
+    _setPhase(RecordPhase.recording);
+    if (_shouldResumeSource) await slot.player?.play();
+    _log();
+  }
+
   Future<RecordFailure?> didTapStop({bool isInterrupted = false}) async {
-    if (_phase != RecordPhase.recording) return null;
+    if (!_phase.canMoveTo(RecordPhase.saving)) return null;
     _setPhase(RecordPhase.saving);
     _stopClock();
     final durationMs = max(_stopwatch.elapsedMilliseconds, 1);
@@ -686,7 +721,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   }
 
   Future<void> _handleHidden() async {
-    if (_phase == RecordPhase.recording) await didTapStop(isInterrupted: true);
+    if (_phase.canMoveTo(RecordPhase.saving)) await didTapStop(isInterrupted: true);
     if (_phase == RecordPhase.saving || _phase == RecordPhase.preparing) return;
     await slot.player?.pause();
     if (!_isPreparing) await _closeRecorder();

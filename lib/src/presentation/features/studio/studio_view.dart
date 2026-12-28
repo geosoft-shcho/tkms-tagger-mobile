@@ -40,7 +40,7 @@ class StudioView extends StatelessWidget {
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
         step: AppStep.studio,
-        title: viewModel.isRecording ? '녹화 중' : null,
+        title: viewModel.isRecording ? (viewModel.isPaused ? '일시정지' : '녹화 중') : null,
         isRecording: viewModel.isRecording,
         body: _buildBody(context, viewModel, onEnterFullscreen),
         footer: _StudioFooter(viewModel),
@@ -191,11 +191,15 @@ class _RecordingBadge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: AppSizes.GAP_S,
           children: [
-            Icon(FluentIcons.circle_fill, size: AppSizes.GAP_S, color: context.palette.onMedia),
+            Icon(
+              viewModel.isPaused ? FluentIcons.pause : FluentIcons.circle_fill,
+              size: AppSizes.GAP_S,
+              color: context.palette.onMedia,
+            ),
             ValueListenableBuilder(
               valueListenable: viewModel.elapsedMs,
               builder: (context, elapsedMs, _) => Text(
-                '녹화 ${formatTime(elapsedMs)}'
+                '${viewModel.isPaused ? '일시정지' : '녹화'} ${formatTime(elapsedMs)}'
                 '${viewModel.hasMultipleInterviewees ? ' · ${viewModel.interviewee}' : ''}',
                 style: context.typography.bodyStrong!.copyWith(
                   color: context.palette.onMedia,
@@ -416,15 +420,39 @@ class _StudioFooter extends StatelessWidget {
             isRecording: true,
             onPressed: () => _handleRecord(context, viewModel.didTapRecord),
           ),
-        RecordPhase.preparing || RecordPhase.recording || RecordPhase.saving => PrimaryButton(
-            icon: FluentIcons.stop,
-            label: '녹화 끝내기',
-            isRecording: true,
-            onPressed:
-                viewModel.phase == RecordPhase.recording ? () => _handleRecord(context, viewModel.didTapStop) : null,
-          ),
+        RecordPhase.preparing || RecordPhase.recording || RecordPhase.paused || RecordPhase.saving =>
+          _buildRecording(context),
         RecordPhase.done => _buildDone(context),
       };
+
+  Widget _buildRecording(BuildContext context) {
+    final phase = viewModel.phase;
+    final isPaused = viewModel.isPaused;
+    final canStop = phase == RecordPhase.recording || isPaused;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.GAP_S,
+        children: [
+          Expanded(
+            child: ChoiceButton(
+              icon: isPaused ? FluentIcons.circle_fill : FluentIcons.pause,
+              label: isPaused ? '이어서 녹화' : '잠시 멈춤',
+              onPressed: canStop ? (isPaused ? viewModel.didTapResume : viewModel.didTapPause) : null,
+            ),
+          ),
+          Expanded(
+            child: PrimaryButton(
+              icon: FluentIcons.stop,
+              label: '녹화 끝내기',
+              isRecording: true,
+              onPressed: canStop ? () => _handleRecord(context, viewModel.didTapStop) : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildDone(BuildContext context) {
     final prefix = viewModel.hasMultipleInterviewees ? '${viewModel.interviewee}님 ' : '';
