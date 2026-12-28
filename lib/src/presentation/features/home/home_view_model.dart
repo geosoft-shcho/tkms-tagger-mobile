@@ -21,8 +21,6 @@ class HomeViewModel extends StepViewModel {
   String _query = '';
   final Set<String> _collapsedGroups = {};
   bool _isSelecting = false;
-  bool _isServerOnly = false;
-  bool _isForOpenInterview = false;
 
   /// 고른 순서. 묻는 순서가 된다.
   List<String> _pickedIds = const [];
@@ -33,10 +31,7 @@ class HomeViewModel extends StepViewModel {
     this._networkUseCases,
     this._browseUseCases,
     AppCoordinator coordinator,
-  ) : super(coordinator, AppStep.home, [_interviewUseCases, _transferUseCases, _networkUseCases]) {
-    coordinator.serverPickRequest.addListener(_handleServerPickRequest);
-    scheduleMicrotask(_handleServerPickRequest);
-  }
+  ) : super(coordinator, AppStep.home, [_interviewUseCases, _transferUseCases, _networkUseCases]);
 
   GroupBy get groupBy => _groupBy;
 
@@ -47,8 +42,6 @@ class HomeViewModel extends StepViewModel {
   bool get isLoading => _interviewUseCases.isLoading;
 
   bool get isSelecting => _isSelecting;
-
-  bool get isServerOnly => _isServerOnly;
 
   NetCondition get condition => _networkUseCases.condition;
 
@@ -64,22 +57,16 @@ class HomeViewModel extends StepViewModel {
       ? AppStep.home.label
       : pickedFileCount > 0
           ? '파일 $pickedFileCount개 선택'
-          : (_isServerOnly ? '서버 파일을 고르세요' : '인터뷰를 고르세요');
+          : '인터뷰를 고르세요';
 
-  String get confirmLabel => _isForOpenInterview ? '인터뷰에 $pickedFileCount개 추가' : '$pickedFileCount개로 인터뷰 준비';
+  String get confirmLabel => '$pickedFileCount개로 인터뷰 준비';
 
-  Map<String, List<Interview>> get interviewsByGroup {
-    final interviews = [
-      for (final interview in _interviewUseCases.interviews)
-        if (!_isServerOnly || interview.hasServerFile) interview,
-    ];
-    return _browseUseCases.group(
-      _browseUseCases.search(interviews, _query),
-      by: _groupBy,
-      role: _personRole,
-      now: DateTime.now(),
-    );
-  }
+  Map<String, List<Interview>> get interviewsByGroup => _browseUseCases.group(
+        _browseUseCases.search(_interviewUseCases.interviews, _query),
+        by: _groupBy,
+        role: _personRole,
+        now: DateTime.now(),
+      );
 
   /// 통신이 약할 때 미리 받아 두라고 권할 파일 수
   int get suggestedDownloadCount =>
@@ -105,7 +92,6 @@ class HomeViewModel extends StepViewModel {
     if (!_isSelecting) return null;
     if (!interview.canRegroup) return '답변이 있어 새로 묶을 수 없음';
     if (condition.isBlocked && !interview.isDownloaded) return '기기에 받은 뒤 선택 가능';
-    if (_isForOpenInterview && interview.id == _interviewUseCases.openInterview?.id) return '이미 이 인터뷰에 있음';
     return null;
   }
 
@@ -144,11 +130,7 @@ class HomeViewModel extends StepViewModel {
     notifyListeners();
   }
 
-  void didTapCancelSelection() {
-    final wasForOpenInterview = _isForOpenInterview;
-    _endSelection();
-    if (wasForOpenInterview) coordinator.go(AppStep.metadata);
-  }
+  void didTapCancelSelection() => _endSelection();
 
   void didTogglePick(Interview interview) {
     if (blockedReasonOf(interview) != null) return;
@@ -162,9 +144,7 @@ class HomeViewModel extends StepViewModel {
   Future<void> didConfirmPicks() async {
     final ids = _pickedIds;
     if (ids.isEmpty) return;
-    _isForOpenInterview
-        ? await _interviewUseCases.appendInterviews(ids)
-        : await _interviewUseCases.mergeInterviews(ids);
+    await _interviewUseCases.mergeInterviews(ids);
     _endSelection();
     unawaited(_transferUseCases.uploadSources(_interviewUseCases.openInterview!));
     coordinator.go(AppStep.metadata);
@@ -202,25 +182,9 @@ class HomeViewModel extends StepViewModel {
   bool hasMissingServerSource(Interview interview) =>
       interview.files.any((f) => !f.isDownloaded && f.origin == FileOrigin.server);
 
-  void _handleServerPickRequest() {
-    final request = coordinator.serverPickRequest.value;
-    if (request == null || isDisposed) return;
-    coordinator.serverPickRequest.value = null;
-    _isSelecting = _isServerOnly = true;
-    _isForOpenInterview = request;
-    _pickedIds = const [];
-    notifyListeners();
-  }
-
   void _endSelection() {
-    _isSelecting = _isServerOnly = _isForOpenInterview = false;
+    _isSelecting = false;
     _pickedIds = const [];
     notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    coordinator.serverPickRequest.removeListener(_handleServerPickRequest);
-    super.dispose();
   }
 }

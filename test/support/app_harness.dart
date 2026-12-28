@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
+import 'package:tkms_tagger/src/domain/repositories/asset_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/file_import_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/interview_repository.dart';
@@ -32,6 +33,7 @@ class AppHarness {
   final FakeAuthRepository auth = FakeAuthRepository();
   final FakeTransferRepository transfer = FakeTransferRepository();
   final FakeFileImportRepository fileImport = FakeFileImportRepository();
+  final FakeAssetRepository assets = FakeAssetRepository();
   final FakeNetworkRepository network = FakeNetworkRepository();
   final FakeInterviewRepository interviews;
   final List<List<Object?>> orientations = [];
@@ -66,6 +68,7 @@ class AppHarness {
       ..registerSingleton<MediaRepository>(FakeMediaRepository())
       ..registerSingleton<TransferRepository>(transfer)
       ..registerSingleton<FileImportRepository>(fileImport)
+      ..registerSingleton<AssetRepository>(assets)
       ..registerSingleton<OpenPlayer>(FakePlayer.open)
       ..registerSingleton<CreateRecorder>(FakeRecorder.new);
     registerUseCases();

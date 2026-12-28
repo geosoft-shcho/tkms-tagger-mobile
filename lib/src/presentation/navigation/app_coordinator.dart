@@ -27,9 +27,6 @@ class AppCoordinator {
   /// 지금 보이는 업무 화면. 스플래시와 로그인에서는 null
   final ValueNotifier<AppStep?> currentStep = ValueNotifier(null);
 
-  /// 파일 선택 화면에서 서버 파일을 고르게 해 달라는 요청. 값은 열어 둔 인터뷰에 추가할지 여부
-  final ValueNotifier<bool?> serverPickRequest = ValueNotifier(null);
-
   AppStep _returnStep = AppStep.home;
   String? _redoAnnotationId;
   String? _openedAnnotationId;
@@ -46,12 +43,6 @@ class AppCoordinator {
   void goToReplay({String? openedAnnotationId}) {
     _openedAnnotationId = openedAnnotationId;
     go(AppStep.replay);
-  }
-
-  /// 파일 선택 화면에서 서버 파일을 고르게 한다.
-  void goToServerFiles({required bool isForOpenInterview}) {
-    serverPickRequest.value = isForOpenInterview;
-    go(AppStep.home);
   }
 
   /// 다시 로그인하면 보던 화면으로 돌아온다.

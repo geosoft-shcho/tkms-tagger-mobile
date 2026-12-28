@@ -1,13 +1,16 @@
+import '../entities/asset.dart';
+import '../repositories/asset_repository.dart';
 import '../repositories/file_import_repository.dart';
 import '../repositories/interview_repository.dart';
 import 'observable.dart';
 
-/// 파일 고르기와 연속 촬영. 찍은 파일은 인터뷰로 묶을 때까지 모아 둔다.
+/// 파일 고르기, 연속 촬영, 서버 에셋 찾기. 찍은 파일은 인터뷰로 묶을 때까지 모아 둔다.
 class FileImportUseCases with Observable {
   final FileImportRepository _repository;
+  final AssetRepository _assetRepository;
   final DateTime Function() _now;
 
-  FileImportUseCases(this._repository, {this._now = DateTime.now});
+  FileImportUseCases(this._repository, this._assetRepository, {this._now = DateTime.now});
 
   List<NewFile> _captures = const [];
 
@@ -15,6 +18,10 @@ class FileImportUseCases with Observable {
   List<NewFile> get captures => _captures;
 
   Future<List<NewFile>> pickFiles({bool onlyGallery = false}) => _repository.pickFiles(onlyGallery: onlyGallery);
+
+  /// 서버에 닿지 않으면 [AssetException]
+  Future<AssetPage> fetchAssets({String query = '', String? pageToken}) =>
+      _assetRepository.fetchAssets(query: query.trim(), pageToken: pageToken);
 
   /// 취소하면 null
   Future<NewFile?> capture(CaptureKind kind) async {

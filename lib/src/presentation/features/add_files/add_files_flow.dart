@@ -10,6 +10,7 @@ import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/progress_line.dart';
 import 'add_files_view_model.dart';
+import 'asset_picker_dialog.dart';
 
 enum _AddChoice { pick, photo, video, server, confirm }
 
@@ -26,11 +27,26 @@ Future<void> startAddFiles(BuildContext context, {bool isForOpenInterview = fals
       case _AddChoice.pick:
         final files = await pickDeviceFiles(context);
         if (files.isEmpty || !context.mounted) return;
-        return _addFiles(context, files, isForOpenInterview: isForOpenInterview);
+        return _runWithProgress(
+          context,
+          () => viewModel.addFiles(files, isForOpenInterview: isForOpenInterview),
+        );
       case _AddChoice.server:
-        return viewModel.pickFromServer(isForOpenInterview: isForOpenInterview);
+        viewModel.openAssets();
+        final isConfirmed = await showAppDialog<bool>(
+          context,
+          (_) => ChangeNotifierProvider.value(
+            value: viewModel,
+            child: AssetPickerDialog(isForOpenInterview: isForOpenInterview),
+          ),
+        );
+        if (isConfirmed != true || !context.mounted) return;
+        return _runWithProgress(context, () => viewModel.addAssets(isForOpenInterview: isForOpenInterview));
       case _AddChoice.confirm:
-        return _addFiles(context, viewModel.captures, isForOpenInterview: isForOpenInterview);
+        return _runWithProgress(
+          context,
+          () => viewModel.addFiles(viewModel.captures, isForOpenInterview: isForOpenInterview),
+        );
       case _AddChoice.photo || _AddChoice.video:
         try {
           final kind = choice == _AddChoice.photo ? CaptureKind.photo : CaptureKind.video;
@@ -64,7 +80,8 @@ Future<_AddChoice?> _showCaptures(BuildContext context, {required bool isForOpen
   );
 }
 
-Future<void> _addFiles(BuildContext context, List<NewFile> files, {required bool isForOpenInterview}) async {
+/// 닫을 수 없는 `파일 준비 중` 대화상자를 띄운 채 [task]를 끝낸다.
+Future<void> _runWithProgress(BuildContext context, Future<void> Function() task) async {
   final viewModel = context.read<AddFilesViewModel>();
   final navigator = Navigator.of(context, rootNavigator: true);
   final dialog = showAppDialog<void>(
@@ -73,7 +90,7 @@ Future<void> _addFiles(BuildContext context, List<NewFile> files, {required bool
     isDismissible: false,
   );
   try {
-    await viewModel.addFiles(files, isForOpenInterview: isForOpenInterview);
+    await task();
   } finally {
     navigator.pop();
     await dialog;

@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:tkms_tagger/src/data/datasources/local/sample_data.dart';
 import 'package:tkms_tagger/src/domain/entities/annotation.dart';
+import 'package:tkms_tagger/src/domain/entities/asset.dart';
 import 'package:tkms_tagger/src/domain/entities/interview.dart';
 import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
 import 'package:tkms_tagger/src/domain/entities/source_file.dart';
 import 'package:tkms_tagger/src/domain/entities/upload.dart';
 import 'package:tkms_tagger/src/domain/entities/user.dart';
+import 'package:tkms_tagger/src/domain/repositories/asset_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/file_import_repository.dart';
 import 'package:tkms_tagger/src/domain/repositories/interview_repository.dart';
@@ -135,6 +137,18 @@ class FakeTranscriptionRepository implements TranscriptionRepository {
 class FakeMediaRepository implements MediaRepository {
   @override
   Stream<double> download({required String sessionId, required SourceFile file}) => Stream.value(1);
+}
+
+/// 샘플 에셋을 한 쪽에 모두 준다.
+class FakeAssetRepository implements AssetRepository {
+  List<Asset> assets = SampleData.assets(DateTime(2026, 12, 28));
+  bool isReachable = true;
+
+  @override
+  Future<AssetPage> fetchAssets({String query = '', String? pageToken}) async {
+    if (!isReachable) throw const AssetException();
+    return AssetPage(assets: [for (final asset in assets) if (asset.name.contains(query)) asset]);
+  }
 }
 
 class FakeFileImportRepository implements FileImportRepository {

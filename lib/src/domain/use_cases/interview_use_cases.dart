@@ -1,4 +1,5 @@
 import '../entities/annotation.dart';
+import '../entities/asset.dart';
 import '../entities/interview.dart';
 import '../entities/roi.dart';
 import '../entities/source_file.dart';
@@ -154,6 +155,33 @@ class InterviewUseCases with Observable {
     return failedNames;
   }
 
+  /// 파일이 이미 어떤 인터뷰에 있는지. 파일 하나는 인터뷰 하나에만 든다.
+  bool hasFile(String fileId) => _interviews.any((interview) => interview.findFile(fileId) != null);
+
+  /// 고른 서버 에셋을 받지 않은 서버 원본으로 묶어 연다.
+  Future<void> createInterviewFromAssets(List<Asset> assets) async {
+    final files = _filesOf(assets);
+    final id = _nextId('S');
+    _openId = id;
+    _fileId = files.first.id;
+    await _apply(saved: [Interview(id: id, info: _mergedInfo(files), files: files, preparedAt: _now())]);
+  }
+
+  /// 열어 둔 인터뷰에 서버 에셋을 더하고 더한 첫 파일로 넘어간다.
+  Future<void> appendAssets(List<Asset> assets) => _append(_filesOf(assets), removedIds: const []);
+
+  List<SourceFile> _filesOf(List<Asset> assets) => [
+        for (final asset in assets)
+          SourceFile(
+            id: asset.id,
+            name: asset.name,
+            type: asset.type,
+            origin: FileOrigin.server,
+            isDownloaded: false,
+            defaults: FileDefaults(title: _titleOf(asset.name), interviewer: _interviewerName),
+          ),
+      ];
+
   /// 고른 인터뷰 카드의 파일을 모두 순서대로 묶어 새 인터뷰로 연다.
   Future<void> mergeInterviews(List<String> ids) async {
     if (ids.length == 1) return openInterviewWithId(ids.first);
@@ -175,11 +203,6 @@ class InterviewUseCases with Observable {
     _fileId = files.first.id;
     await _apply(saved: [interview], removedIds: ids);
   }
-
-  Future<void> appendInterviews(List<String> ids) => _append(
-        [for (final id in ids) ...findInterview(id)!.files],
-        removedIds: ids,
-      );
 
   Future<void> _append(List<SourceFile> files, {required List<String> removedIds}) async {
     final target = openInterview!;

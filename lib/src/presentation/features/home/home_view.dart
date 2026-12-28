@@ -141,8 +141,6 @@ class HomeView extends StatelessWidget {
       );
 
   List<Widget> _buildNotices(HomeViewModel viewModel) => [
-        if (viewModel.isServerOnly)
-          const _Notice(child: Text('TKMS 서버 파일만 보입니다. 선택을 취소하면 전체 목록으로 돌아갑니다.')),
         if (viewModel.condition.isBlocked)
           const _Notice(child: Text('서버 파일은 기기에 받아 둔 것만 열 수 있습니다.'))
         else if (viewModel.suggestedDownloadCount > 0)

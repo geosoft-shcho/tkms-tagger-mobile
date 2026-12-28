@@ -1,6 +1,6 @@
 # TKMS Tagger 서버 연동 API 목록
 
-작성일 2026-12-27. 앱 커밋 `570e919` 기준. 9장은 2026-12-28에 앱 커밋 `083e606` 기준으로 더했다.
+작성일 2026-12-27. 앱 커밋 `570e919` 기준. 9장은 2026-12-28에 앱 커밋 `083e606` 기준으로 더했다. 같은 날 서버 파일 목록(6번)을 에셋 목록으로 바꿨다.
 
 앱을 실제 TKMS 서버에 연결하려면 서버가 제공해야 하는 API를 정리한다. 앱 개발자와 서버 팀이 함께 본다. **모두 앱 쪽 제안이며 확정된 것이 없다.** 앱에서 서버를 연동하는 작업은 이 목록을 확정한 뒤 별도 작업 프롬프트로 진행한다.
 
@@ -26,7 +26,7 @@
 | 3 | `AuthService.Logout` | 갱신 토큰 | 없음 | 계정 창 | 기기의 토큰만 지움 |
 | 4 | 업로드 토큰 발급 (**초안에 없음**) | 접근 토큰 | 업로드 전용 짧은 토큰, 만료 시각 | 모든 파일 올리기 | 고정된 가짜 토큰 |
 | 5 | `HealthService.Ping` | 없음 | 서버 시각 | 통신 상황 안내 | 로컬 서버 `/health` |
-| 6 | `MediaService.ListFiles` | `page_token` | 서버 파일 목록, 다음 페이지 | 파일 선택 | 샘플 목록 |
+| 6 | `AssetService.ListAssets` (미정) | `query`, `page_token` | 에셋 목록(ID, 이름, 형식, 크기, 수정 시각), 다음 페이지 | 파일 추가의 `서버에서 고르기` | 샘플 에셋 목록 |
 | 7 | `MediaService.GetDownloadUrl` | `file_id` | 받기 주소 | 서버 파일 열기 | 앱에 든 샘플 복사 |
 | 8 | `MediaService.GetUploadStatus` | `upload_id` | 업로드 주소, 받은 위치, `RECEIVING`·`DONE`·`CORRUPT`·`EXPIRED` | 전송 재개, 손상된 파일 다시 올리기 | 없음 |
 | 9 | `SessionService.GetSessionStatus` | `session_id` | `WAITING_FILES`·`COMPLETE`·`REJECTED`, 빠진 파일, 이유 | 전송 완료와 실패 표시 | 업로드 결과로만 판단 |
@@ -99,7 +99,7 @@
 ## 5. 초안에서 보완할 점
 
 1. **업로드 토큰 API가 없다.** 명세는 로그인 토큰과 분리하라고 하지만 `.proto` 초안에 빠져 있다.
-2. **`ListFiles`의 항목이 부족하다.** 초안은 ID, 이름, 크기, 수정 시각뿐이다. 파일 선택 화면은 서버 파일도 주제, 작업, 답변자, 태그로 묶고 검색하므로 이 항목과 인터뷰 상태가 필요하다.
+2. **서버 파일 목록은 `ListFiles` 대신 에셋 목록으로 바꾼다.** 앱은 `서버에서 고르기`에서 에셋을 이름으로 찾아 고른다(2026-12-28). 그래서 `query`(이름 검색)와 형식(`media_type`)이 필요하고, 최근 수정 순으로 준다. 에셋 ID는 인터뷰의 `file_id`가 되고 받기(7, 14)에도 그대로 쓴다. 주제, 작업, 답변자, 태그는 앱이 인터뷰를 준비할 때 채우므로 에셋 목록에는 없어도 된다.
 3. **`GetSessionStatus`가 빠진 답변을 가리키지 못한다.** `missing_file_ids`는 원본만 구분한다. `upload_id` 목록으로 바꾸는 것을 제안한다.
 4. **세션 정보의 형식이 다르다.** 명세는 Protobuf지만 앱은 JSON을 올린다. 하나로 정한다.
 5. **`media_type`의 값이 통일되지 않았다.** 업로드 메타데이터는 확장자(`mp4`), 세션 정보는 형식 이름(`VIDEO`)이다.
@@ -113,7 +113,7 @@
 | 1~3 | `data/repositories/auth_repository_impl.dart`. 접근 토큰을 메모리에 두는 처리도 필요하다 |
 | 4, 8, 11~13 | `data/repositories/transfer_repository_impl.dart` |
 | 5 | `data/repositories/network_repository_impl.dart` |
-| 6 | 담당 코드가 없다. 지금은 `data/datasources/local/sample_data.dart`가 목록을 채운다 |
+| 6 | `data/repositories/asset_repository_impl.dart`. 지금은 `data/datasources/local/sample_data.dart`의 샘플 에셋을 돌려주는 Mock이다 |
 | 7, 14 | `data/repositories/media_repository_impl.dart` |
 | 9 | `domain/use_cases/transfer_use_cases.dart`의 완료 판단 |
 | 10 | `data/repositories/transcription_repository_impl.dart`. 지금은 자막을 한 덩어리로 받아 문장별 시각을 담지 못한다 |
@@ -244,9 +244,9 @@
 - 세션 완료는 답변자 수와 관계없다. 세션 정보에 적힌 파일이 모두 도착하면 완료다. 답변자별로 모든 질문에 답했는지는 검사하지 않는다.
 - 녹화 한 번이 한 사람이므로 STT에서 화자를 나눌 필요가 없다. `GetTranscription`의 `Utterance.annotation_id`로 답변자를 알 수 있다. 다만 녹화에 다른 사람 목소리가 섞일 수 있다.
 
-**서버 파일 목록 (`ListFiles`)**
+**서버 에셋 목록 (`ListAssets`)**
 
-- 서버 파일도 `interviewees[]` 전체를 돌려준다.
+- 에셋에는 답변자가 없다. 에셋으로 만든 인터뷰의 답변자는 앱이 인터뷰 준비에서 정하고 세션 정보로 올린다.
 - 앱의 파일 선택 화면은 이름 검색에 모든 답변자를 쓰지만, `답변자별` 묶기에는 첫 번째 답변자만 쓴다(`domain/use_cases/browse_use_cases.dart`). 여러 명을 모두 묶기에 넣을지는 앱에서 따로 정한다.
 
 **정할 것**

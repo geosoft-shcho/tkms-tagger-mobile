@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../../data/datasources/remote/mock_server.dart';
 import '../../../data/datasources/remote/upload_client.dart';
+import '../../../data/repositories/asset_repository_impl.dart';
 import '../../../data/repositories/auth_repository_impl.dart';
 import '../../../data/repositories/file_import_repository_impl.dart';
 import '../../../data/repositories/interview_repository_impl.dart';
@@ -13,6 +14,7 @@ import '../../../data/repositories/network_repository_impl.dart';
 import '../../../data/repositories/settings_repository_impl.dart';
 import '../../../data/repositories/transcription_repository_impl.dart';
 import '../../../data/repositories/transfer_repository_impl.dart';
+import '../../../domain/repositories/asset_repository.dart';
 import '../../../domain/repositories/auth_repository.dart';
 import '../../../domain/repositories/file_import_repository.dart';
 import '../../../domain/repositories/interview_repository.dart';
@@ -48,6 +50,7 @@ void registerRepositories({required Directory root, required String baseUrl}) {
     ..registerSingleton<MediaRepository>(MediaRepositoryImpl(server, interviewRepository, baseUrl))
     ..registerSingleton<TransferRepository>(TransferRepositoryImpl(root, server, baseUrl, uploadClient))
     ..registerSingleton<FileImportRepository>(FileImportRepositoryImpl(root))
+    ..registerSingleton<AssetRepository>(AssetRepositoryImpl(server))
     ..registerSingleton<OpenPlayer>(openMediaPlayer)
     ..registerSingleton<CreateRecorder>(createAnswerRecorder);
 }
@@ -58,7 +61,7 @@ void registerUseCases() {
     ..registerSingleton(BrowseUseCases())
     ..registerSingleton(AuthUseCases(locator()))
     ..registerSingleton(InterviewUseCases(locator(), locator()))
-    ..registerSingleton(FileImportUseCases(locator()))
+    ..registerSingleton(FileImportUseCases(locator(), locator()))
     ..registerSingleton(
       TransferUseCases(locator(), locator(), locator(), locator<InterviewUseCases>()),
     )

@@ -1,4 +1,5 @@
 import '../../../domain/entities/annotation.dart';
+import '../../../domain/entities/asset.dart';
 import '../../../domain/entities/interview.dart';
 import '../../../domain/entities/roi.dart';
 import '../../../domain/entities/source_file.dart';
@@ -60,9 +61,49 @@ class SampleData {
     ExpectedQuestion('이 비드는 합격인가요? 무엇을 보고 판단하나요?'),
   ];
 
+  /// 서버 에셋 목록에만 있는 가상의 파일. 이름과 며칠 전에 고쳤는지
+  static const List<(String, int)> _ASSET_SAMPLES = [
+    ('EX006_루트패스_용융풀_03.mp4', 1),
+    ('배관_용접부_방사선사진.jpg', 1),
+    ('블록조립_치수검사표.pdf', 4),
+    ('곡가공_가열선_배치도.pdf', 5),
+    ('도장_표면처리_기준.txt', 7),
+    ('축정렬_조정기록.txt', 9),
+    ('탱크용접_코너부_근접.mp4', 12),
+    ('필렛용접_각장측정.jpg', 20),
+  ];
+
+  static const Map<MediaType, int> _ASSET_SIZES_BY_TYPE = {
+    MediaType.video: 48200000,
+    MediaType.pdf: 2400000,
+    MediaType.image: 1800000,
+    MediaType.text: 12000,
+  };
+
   const SampleData._();
 
   static bool isSample(SourceFile file) => file.id.startsWith('SAMPLE_');
+
+  /// 서버 에셋 목록. 샘플 서버 원본은 ID가 같아 이미 목록에 있는 에셋이 된다.
+  static List<Asset> assets(DateTime now) => [
+        for (final (index, sample) in _SAMPLES.indexed)
+          if (sample.origin == _server) _assetOf(_fileIdOf(index), sample.name, sample.daysAgo, now),
+        for (final (index, (name, daysAgo)) in _ASSET_SAMPLES.indexed)
+          _assetOf('SAMPLE_ASSET_${(index + 1).toString().padLeft(2, '0')}', name, daysAgo, now),
+      ];
+
+  static Asset _assetOf(String id, String name, int daysAgo, DateTime now) {
+    final type = MediaType.fromFileName(name)!;
+    return Asset(
+      id: id,
+      name: name,
+      type: type,
+      size: _ASSET_SIZES_BY_TYPE[type]!,
+      updatedAt: now.subtract(Duration(days: daysAgo)),
+    );
+  }
+
+  static String _fileIdOf(int index) => 'SAMPLE_${(index + 1).toString().padLeft(3, '0')}';
 
   static String assetOf(SourceFile file) => switch (file.type) {
         MediaType.video when file.name == _PORTRAIT_FILE_NAME => 'assets/sample/weld_port.mp4',
@@ -99,7 +140,7 @@ class SampleData {
       _ => 0,
     };
     return SourceFile(
-      id: 'SAMPLE_${(index + 1).toString().padLeft(3, '0')}',
+      id: _fileIdOf(index),
       name: sample.name,
       type: MediaType.fromFileName(sample.name)!,
       origin: sample.origin,

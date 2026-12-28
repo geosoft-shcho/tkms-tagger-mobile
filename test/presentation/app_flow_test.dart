@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/data/models/session_manifest_model.dart';
 import 'package:tkms_tagger/src/domain/entities/simulated_case.dart';
+import 'package:tkms_tagger/src/domain/entities/source_file.dart';
 import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
 import 'package:tkms_tagger/src/presentation/core/themes/app_theme.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_header.dart';
@@ -108,14 +109,32 @@ void main() {
     expect(app.interviewUseCases.openInterview!.files, hasLength(4));
   });
 
-  appTest('서버에서 고르기는 고르는 동안에만 서버 파일로 좁힌다', (app) async {
+  appTest('서버에서 고르기는 에셋을 고른 순서대로 받아 인터뷰 준비로 가고, 목록에 있는 에셋은 고를 수 없다', (app) async {
     await app.start(size: const Size(360, 4000));
     await app.tapText('파일 추가');
     await app.tapText('서버에서 고르기');
-    expect(find.text('서버 파일을 고르세요'), findsOneWidget);
-    expect(find.byType(InterviewCard), findsNWidgets(5));
-    await app.tapNamed('선택 취소');
-    expect(find.byType(InterviewCard), findsNWidgets(app.interviewUseCases.interviews.length));
+    expect(find.text('목록에 있음'), findsNWidgets(5));
+    await app.tap(find.text('목록에 있음').first);
+    expect(find.text('0개로 인터뷰 준비'), findsOneWidget);
+    await app.tapText('도장_표면처리_기준.txt');
+    await app.tapText('블록조립_치수검사표.pdf');
+    await app.tapText('2개로 인터뷰 준비');
+    expect(app.coordinator.currentStep.value, AppStep.metadata);
+    final files = app.interviewUseCases.openInterview!.files;
+    expect(files.map((file) => file.name), ['도장_표면처리_기준.txt', '블록조립_치수검사표.pdf']);
+    expect(files.every((file) => file.origin == FileOrigin.server && file.isDownloaded), isTrue);
+    expect(find.text('파일 준비 중'), findsNothing);
+  });
+
+  appTest('서버에 닿지 않으면 에셋 시트에 연결 실패를 알리고 다시 시도할 수 있다', (app) async {
+    app.assets.isReachable = false;
+    await app.start(size: const Size(360, 4000));
+    await app.tapText('파일 추가');
+    await app.tapText('서버에서 고르기');
+    expect(find.text('서버에 연결하지 못했습니다. 통신 상태를 확인하고 다시 시도하세요.'), findsOneWidget);
+    app.assets.isReachable = true;
+    await app.tapText('다시 시도');
+    expect(find.text('도장_표면처리_기준.txt'), findsOneWidget);
   });
 
   appTest('카드 메뉴로 지우면 묶인 파일이 모두 사라지고 실행 취소할 수 있다', (app) async {
