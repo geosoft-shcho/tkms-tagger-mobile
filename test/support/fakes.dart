@@ -132,6 +132,8 @@ class FakeFileImportRepository implements FileImportRepository {
   List<NewFile> picked = const [];
   List<NewFile> leftCaptures = const [];
   bool isDenied = false;
+  bool isGallerySaveFailing = false;
+  final List<String> galleryNames = [];
 
   @override
   Future<List<NewFile>> pickFiles({required bool onlyGallery}) async => picked;
@@ -146,6 +148,13 @@ class FakeFileImportRepository implements FileImportRepository {
 
   @override
   Future<void> deleteCapture(String name) async {}
+
+  @override
+  Future<bool> saveToGallery(String name, CaptureKind kind) async {
+    if (isGallerySaveFailing) return false;
+    galleryNames.add(name);
+    return true;
+  }
 }
 
 NewFile newFile(String name, {bool isCapturedInApp = false, bool isReadable = true}) => NewFile(

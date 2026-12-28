@@ -26,4 +26,7 @@ abstract class FileImportRepository {
   Future<List<NewFile>> open({required String userId, required String baseName});
 
   Future<void> deleteCapture(String name);
+
+  /// 촬영 폴더의 [name]을 기기 갤러리 기본 위치에 복사한다. 권한이 없거나 실패하면 false
+  Future<bool> saveToGallery(String name, CaptureKind kind);
 }

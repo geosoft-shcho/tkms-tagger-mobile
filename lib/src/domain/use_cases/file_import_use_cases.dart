@@ -16,14 +16,16 @@ class FileImportUseCases with Observable {
 
   Future<List<NewFile>> pickFiles({bool onlyGallery = false}) => _repository.pickFiles(onlyGallery: onlyGallery);
 
-  /// 취소하면 false
-  Future<bool> capture(CaptureKind kind) async {
+  /// 취소하면 null
+  Future<NewFile?> capture(CaptureKind kind) async {
     final file = await _repository.capture(kind, baseName: _nextName(kind));
-    if (file == null) return false;
+    if (file == null) return null;
     _captures = [..._captures, file];
     notifyChanged();
-    return true;
+    return file;
   }
+
+  Future<bool> saveToGallery(NewFile file, CaptureKind kind) => _repository.saveToGallery(file.name, kind);
 
   Future<void> open(String userId) async {
     _captures = await _repository.open(userId: userId, baseName: _nextName(CaptureKind.photo));

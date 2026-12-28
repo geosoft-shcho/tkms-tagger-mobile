@@ -155,6 +155,24 @@ void main() {
     expect(find.text('카메라를 쓸 수 없습니다'), findsOneWidget);
   });
 
+  appTest('찍은 파일은 갤러리에도 저장한다', (app) async {
+    await app.start();
+    await app.tapText('파일 추가');
+    await app.tapText('사진 촬영');
+    expect(app.fileImport.galleryNames, [matches(RegExp(r'^촬영사진_\d{8}_\d{6}\.jpg$'))]);
+  });
+
+  appTest('갤러리에 저장하지 못해도 안내만 하고 촬영을 이어간다', (app) async {
+    app.fileImport.isGallerySaveFailing = true;
+    await app.start();
+    await app.tapText('파일 추가');
+    await app.tapText('사진 촬영');
+    expect(find.textContaining('갤러리에 저장하지 못했습니다'), findsWidgets);
+    expect(find.text('촬영한 파일 1개'), findsOneWidget);
+    await app.tapText('1개로 인터뷰 준비');
+    expect(app.interviewUseCases.openInterview!.files.single.isCapturedInApp, isTrue);
+  });
+
   appTest('묶기 전에 꺼졌던 촬영 파일을 되찾는다', (app) async {
     app.fileImport.leftCaptures = [newFile('현장사진_1.jpg', isCapturedInApp: true)];
     await app.start();

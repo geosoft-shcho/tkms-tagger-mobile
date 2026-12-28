@@ -44,7 +44,12 @@ class AddFilesViewModel extends ChangeNotifier {
   /// 취소하면 false. 권한이 없으면 [CaptureDeniedException]을 던진다.
   Future<bool> capture(CaptureKind kind) async {
     if (_networkUseCases.simulation == SimulatedCase.cameraDenied) throw const CaptureDeniedException();
-    return _fileImportUseCases.capture(kind);
+    final file = await _fileImportUseCases.capture(kind);
+    if (file == null) return false;
+    if (!await _fileImportUseCases.saveToGallery(file, kind)) {
+      _appViewModel.showMessage('갤러리에 저장하지 못했습니다. 촬영한 파일은 앱에 보관했습니다.');
+    }
+    return true;
   }
 
   Future<void> removeCapture(NewFile file) async {

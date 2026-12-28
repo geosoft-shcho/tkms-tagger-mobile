@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../domain/entities/source_file.dart';
@@ -65,6 +66,18 @@ class FileImportRepositoryImpl implements FileImportRepository {
   Future<void> deleteCapture(String name) async {
     final file = File('${_captureDirectory.path}/$name');
     if (file.existsSync()) await file.delete();
+  }
+
+  @override
+  Future<bool> saveToGallery(String name, CaptureKind kind) async {
+    if (kIsWeb) return true;
+    final path = '${_captureDirectory.path}/$name';
+    try {
+      kind == CaptureKind.photo ? await Gal.putImage(path) : await Gal.putVideo(path);
+      return true;
+    } on GalException {
+      return false;
+    }
   }
 
   /// 시스템이 지울 수 있는 임시 폴더에서 바로 꺼낸다.
