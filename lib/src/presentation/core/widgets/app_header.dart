@@ -25,48 +25,58 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: HEIGHT),
-        padding: const EdgeInsets.symmetric(horizontal: AppSizes.SCREEN_PADDING, vertical: AppSizes.GAP_XS),
-        decoration: BoxDecoration(
-          color: context.palette.surface,
-          border: Border(bottom: BorderSide(color: context.palette.line, width: AppSizes.BORDER)),
+    constraints: const BoxConstraints(minHeight: HEIGHT),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSizes.SCREEN_PADDING,
+      vertical: AppSizes.GAP_XS,
+    ),
+    decoration: BoxDecoration(
+      color: context.palette.surface,
+      border: Border(
+        bottom: BorderSide(color: context.palette.line, width: AppSizes.BORDER),
+      ),
+    ),
+    child: Row(
+      spacing: AppSizes.GAP_M,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppSizes.RADIUS_S),
+          child: Image.asset(
+            'assets/logo/app_icon.png',
+            width: LOGO_SIZE,
+            height: LOGO_SIZE,
+            cacheWidth: 128,
+            excludeFromSemantics: true,
+          ),
         ),
-        child: Row(
-          spacing: AppSizes.GAP_M,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppSizes.RADIUS_S),
-              child: Image.asset(
-                'assets/logo/app_icon.png',
-                width: LOGO_SIZE,
-                height: LOGO_SIZE,
-                cacheWidth: 128,
-                excludeFromSemantics: true,
-              ),
-            ),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('TKMS Tagger', style: context.labelStyle.copyWith(color: context.palette.sub)),
-                    Text(title, style: context.typography.bodyLarge),
-                  ],
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'TKMS Tagger',
+                  style: context.labelStyle.copyWith(
+                    color: context.palette.sub,
+                  ),
                 ),
-              ),
+                // Text(title, style: context.typography.bodyLarge),
+              ],
             ),
-            if (!isRecording) ...[
-              ...actions,
-              IconAction(
-                icon: FluentIcons.contact,
-                name: '계정: $userName',
-                isRound: true,
-                onPressed: onTapAccount,
-              ),
-            ],
-          ],
+          ),
         ),
-      );
+        if (!isRecording) ...[
+          ...actions,
+          IconAction(
+            icon: FluentIcons.contact,
+            name: '계정: $userName',
+            isRound: true,
+            onPressed: onTapAccount,
+          ),
+        ],
+      ],
+    ),
+  );
 }
