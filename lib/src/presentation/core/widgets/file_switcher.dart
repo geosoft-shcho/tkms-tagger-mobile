@@ -75,7 +75,6 @@ class FileSwitcher extends StatelessWidget {
         child: IconAction(
           icon: icon,
           name: name,
-          label: name,
           onPressed: step == null ? null : () => onStep(step),
         ),
       );
