@@ -1,6 +1,6 @@
 # TKMS Tagger 서버 연동 API 목록
 
-작성일 2026-12-27. 앱 커밋 `570e919` 기준. 9장은 2026-12-28에 앱 커밋 `083e606` 기준으로 더했다. 같은 날 서버 파일 목록(6번)을 에셋 목록으로 바꿨다.
+작성일 2026-12-27. 앱 커밋 `570e919` 기준. 9장은 2026-12-28에 앱 커밋 `083e606` 기준으로 더했다. 같은 날 서버 파일 목록(6번)을 에셋 목록으로 바꾸고, 그 계약을 10장에 더했다.
 
 앱을 실제 TKMS 서버에 연결하려면 서버가 제공해야 하는 API를 정리한다. 앱 개발자와 서버 팀이 함께 본다. **모두 앱 쪽 제안이며 확정된 것이 없다.** 앱에서 서버를 연동하는 작업은 이 목록을 확정한 뒤 별도 작업 프롬프트로 진행한다.
 
@@ -26,8 +26,8 @@
 | 3 | `AuthService.Logout` | 갱신 토큰 | 없음 | 계정 창 | 기기의 토큰만 지움 |
 | 4 | 업로드 토큰 발급 (**초안에 없음**) | 접근 토큰 | 업로드 전용 짧은 토큰, 만료 시각 | 모든 파일 올리기 | 고정된 가짜 토큰 |
 | 5 | `HealthService.Ping` | 없음 | 서버 시각 | 통신 상황 안내 | 로컬 서버 `/health` |
-| 6 | `AssetService.ListAssets` (미정) | `query`, `page_token` | 에셋 목록(ID, 이름, 형식, 크기, 수정 시각), 다음 페이지 | 파일 추가의 `서버에서 고르기` | 샘플 에셋 목록 |
-| 7 | `MediaService.GetDownloadUrl` | `file_id` | 받기 주소 | 서버 파일 열기 | 앱에 든 샘플 복사 |
+| 6 | `AssetService.ListAssets` (미정, 10장) | `query`, `page_token` | 에셋 목록(ID, 이름, 형식, 크기, 수정 시각), 다음 페이지 | 파일 추가의 `서버에서 고르기` | 샘플 에셋 목록 |
+| 7 | `MediaService.GetDownloadUrl` | `file_id` | 받기 주소 | 서버 파일 열기, 서버에서 고른 에셋 받기 | 앱에 든 샘플 복사 |
 | 8 | `MediaService.GetUploadStatus` | `upload_id` | 업로드 주소, 받은 위치, `RECEIVING`·`DONE`·`CORRUPT`·`EXPIRED` | 전송 재개, 손상된 파일 다시 올리기 | 없음 |
 | 9 | `SessionService.GetSessionStatus` | `session_id` | `WAITING_FILES`·`COMPLETE`·`REJECTED`, 빠진 파일, 이유 | 전송 완료와 실패 표시 | 업로드 결과로만 판단 |
 | 10 | `TranscriptionService.GetTranscription` | `session_id` | `PENDING`·`DONE`·`FAILED`, 답변별 시각이 붙은 문장 | 확인·전송의 STT 자막 | 고정 문구 |
@@ -90,7 +90,7 @@
 ## 4. 서버가 스스로 해야 할 일
 
 - **무결성 검사**: `uploads[]`의 크기, CRC32를 받은 파일과 비교한다. 다르면 그 파일만 `CORRUPT`로 표시한다.
-- **세션 완료**: 세션 정보와 거기 적힌 파일이 모두 도착해 검사를 통과하면 `COMPLETE`로 바꾼다. 앱은 완료를 따로 요청하지 않는다.
+- **세션 완료**: 세션 정보와 거기 적힌 파일이 모두 도착해 검사를 통과하면 `COMPLETE`로 바꾼다. `origin`이 `TKMS_SERVER`인 원본은 올라오지 않으므로 기다리지 않는다(10.4). 앱은 완료를 따로 요청하지 않는다.
 - **순서 무관**: 답변이 세션 정보보다 먼저 와도 받아 둔다. 세션 정보가 여러 개면 `revision`이 가장 높은 것을 쓴다.
 - **STT**: 답변이 도착하면 바로 시작한다. 영상 답변의 음성 분리도 서버가 한다. 세션 정보가 오면 키워드, 태그, 작업을 용어 힌트로 써서 한 번 더 처리한다.
 - **보관 만료**: 끝나지 않은 업로드는 마지막으로 받은 뒤 14일(제안값) 보관하고, 지나면 `410`을 돌려준다.
@@ -99,7 +99,7 @@
 ## 5. 초안에서 보완할 점
 
 1. **업로드 토큰 API가 없다.** 명세는 로그인 토큰과 분리하라고 하지만 `.proto` 초안에 빠져 있다.
-2. **서버 파일 목록은 `ListFiles` 대신 에셋 목록으로 바꾼다.** 앱은 `서버에서 고르기`에서 에셋을 이름으로 찾아 고른다(2026-12-28). 그래서 `query`(이름 검색)와 형식(`media_type`)이 필요하고, 최근 수정 순으로 준다. 에셋 ID는 인터뷰의 `file_id`가 되고 받기(7, 14)에도 그대로 쓴다. 주제, 작업, 답변자, 태그는 앱이 인터뷰를 준비할 때 채우므로 에셋 목록에는 없어도 된다.
+2. **서버 파일 목록은 `ListFiles` 대신 에셋 목록으로 바꾼다.** 앱은 `서버에서 고르기`에서 에셋을 이름으로 찾아 고른다(2026-12-28). 그래서 `query`(이름 검색)와 형식(`media_type`)이 필요하고, 최근 수정 순으로 준다. 에셋 ID는 인터뷰의 `file_id`가 되고 받기(7, 14)에도 그대로 쓴다. 주제, 작업, 답변자, 태그는 앱이 인터뷰를 준비할 때 채우므로 에셋 목록에는 없어도 된다. 계약은 10장에 있고, `docs/design.md`의 `ListFiles` 초안은 10.2로 대신한다.
 3. **`GetSessionStatus`가 빠진 답변을 가리키지 못한다.** `missing_file_ids`는 원본만 구분한다. `upload_id` 목록으로 바꾸는 것을 제안한다.
 4. **세션 정보의 형식이 다르다.** 명세는 Protobuf지만 앱은 JSON을 올린다. 하나로 정한다.
 5. **`media_type`의 값이 통일되지 않았다.** 업로드 메타데이터는 확장자(`mp4`), 세션 정보는 형식 이름(`VIDEO`)이다.
@@ -123,7 +123,7 @@
 1. **로그인과 전송**: 1, 2, 4, 5, 11~13. 답변이 실제 서버에 쌓인다
 2. **완료 확인**: 8, 9와 무결성 검사
 3. **자막**: 10과 STT
-4. **서버 파일**: 6, 7, 14
+4. **서버 파일**: 6, 7, 14 (10장)
 5. **마무리**: 3
 
 ## 8. 서버 팀과 정할 것
@@ -143,6 +143,7 @@
 - [ ] 5장의 보완할 점 5가지
 - [ ] 답변자를 이름으로만 구분할지, 서버가 답변자 ID를 줄지 (9.4)
 - [ ] `metadata.interviewee`(첫 번째 답변자)를 남길지 (9.4)
+- [ ] 에셋 저장소, 권한, 검색 범위, 내용이 바뀐 에셋과 지운 에셋의 처리 (10.7)
 
 ## 9. 답변자가 여러 명인 인터뷰의 전송
 
@@ -263,3 +264,164 @@
 | 세션 정보 | `data/models/session_manifest_model.dart` |
 | 최근 답변자 | `data/repositories/settings_repository_impl.dart` |
 | 묶기와 검색 | `domain/use_cases/browse_use_cases.dart` |
+
+## 10. 서버에서 고르기 (AssetService)
+
+앱의 `파일 추가` → `서버에서 고르기`가 쓰는 서버 에셋 목록의 계약이다. 앱은 지금 Mock(`data/repositories/asset_repository_impl.dart`)으로 동작한다. 서버가 이 절대로 준비하면 앱은 데이터 계층만 바꿔 연결한다. AssetService라는 이름과 메시지는 앱 쪽 제안이다.
+
+### 10.1 앱의 흐름과 서버 호출
+
+| 순서 | 사용자 동작 | 앱이 하는 일 | 부르는 API |
+|---|---|---|---|
+| 1 | `서버에서 고르기`를 누른다 | 시트를 열고 첫 쪽을 부른다 | 6 (`query` 빈 값) |
+| 2 | 검색칸에 입력한다 | 글자가 바뀔 때마다 첫 쪽부터 다시 부른다. 늦게 온 앞 응답은 버린다 | 6 (`query`) |
+| 3 | `더 보기`를 누른다 | 받은 목록 뒤에 다음 쪽을 붙인다 | 6 (`page_token`) |
+| 4 | 에셋을 고른다 | 고른 순서를 기억한다. 이미 기기의 다른 인터뷰에 든 에셋은 `목록에 있음`으로 막는다 | 없음 |
+| 5 | `N개로 인터뷰 준비` 또는 `인터뷰에 N개 추가`를 누른다 | 고른 순서대로 원본을 만든다. `file_id`는 `asset_id`, `origin`은 서버다 | 없음 |
+| 6 | `파일 준비 중`이 보인다 | 원본을 하나씩 받는다. 다 받으면 인터뷰 준비로 간다. 하나라도 실패하면 안내하고 파일 선택으로 간다 | 7, 14 |
+| 7 | 질문·녹화 뒤 `TKMS로 보내기` | 서버 원본은 다시 올리지 않고 세션 정보에 `asset_id`로 적는다 | 11~13 (답변, 세션 정보) |
+
+- 2번 때문에 검색 요청이 짧은 간격으로 이어질 수 있다. 서버는 응답 순서를 맞출 필요가 없다.
+- 4번의 `목록에 있음`은 기기 안에서만 판단한다. 다른 기기나 다른 사용자가 같은 에셋을 쓰는 것은 막지 않는다.
+
+### 10.2 메시지 초안
+
+```proto
+service AssetService {
+  rpc ListAssets(ListAssetsRequest) returns (ListAssetsResponse);
+}
+
+message ListAssetsRequest {
+  string query = 1;       // 이름에 이 글자가 든 에셋. 빈 값이면 전부. 앞뒤 공백은 앱이 지운다
+  string page_token = 2;  // 빈 값이면 첫 쪽
+}
+message ListAssetsResponse {
+  repeated Asset assets = 1;
+  string next_page_token = 2;  // 빈 값이면 마지막 쪽
+}
+message Asset {
+  string asset_id = 1;       // 인터뷰의 file_id가 되고 GetDownloadUrl에 그대로 쓴다
+  string name = 2;           // 확장자를 포함한 파일 이름
+  MediaType media_type = 3;
+  int64 size = 4;            // 바이트. 받을 파일의 크기와 같아야 한다
+  int64 updated_at_ms = 5;   // 마지막으로 고친 시각 (Unix ms)
+}
+enum MediaType { MEDIA_TYPE_UNSPECIFIED = 0; VIDEO = 1; PDF = 2; IMAGE = 3; TEXT = 4; }
+```
+
+`MediaType`은 세션 정보의 `media_type`(`VIDEO`, `PDF`, `IMAGE`, `TEXT`)과 같은 값을 쓴다. 5장 5번(업로드 메타데이터는 확장자)을 정할 때 함께 맞춘다.
+
+Connect의 JSON으로 부르면 이름은 lowerCamelCase이고 `int64`는 문자열이다.
+
+```json
+// 요청
+{ "query": "루트패스" }
+
+// 응답
+{
+  "assets": [
+    {
+      "assetId": "AST_000812",
+      "name": "EX006_루트패스_용융풀_03.mp4",
+      "mediaType": "VIDEO",
+      "size": "48200000",
+      "updatedAtMs": "1766822400000"
+    }
+  ],
+  "nextPageToken": "c2Vla18xNzY2ODIyNDAwMDAwX0FTVF8wMDA4MTI"
+}
+```
+
+### 10.3 앱이 각 필드를 쓰는 곳
+
+| 필드 | 시트에서 | 고른 뒤 |
+|---|---|---|
+| `asset_id` | 이미 목록에 있는지 판단, 고른 순서 | 원본의 `file_id`. 받기(7), 답변 업로드의 `file_id`, 세션 정보의 `source_files[].file_id` |
+| `name` | 줄 제목 | 원본 이름. 확장자를 빼고 `_`를 띄어쓰기로 바꿔 인터뷰 제목 기본값을 만든다 |
+| `media_type` | 형식 아이콘과 `동영상`·`PDF`·`이미지`·`텍스트` | 받은 뒤 여는 보기(재생기, 문서, 이미지)를 고른다 |
+| `size` | `12.3MB`처럼 표시 (1MB = 1,048,576바이트) | 없음 |
+| `updated_at_ms` | `12월 27일`처럼 표시 | 없음 |
+
+### 10.4 서버가 지켜야 할 동작
+
+**목록과 검색**
+
+- 최근 수정 순(`updated_at_ms` 내림차순)으로 준다. 시각이 같으면 `asset_id`로 순서를 고정한다.
+- `query`는 이름의 부분 일치로 찾고 영문 대소문자를 가리지 않는다. 앱은 이름만 검색한다고 안내한다.
+- 한글 이름은 저장과 검색 모두 NFC로 맞춘다. macOS에서 올린 파일 이름은 자모가 나뉜 NFD일 수 있어, 맞추지 않으면 같은 글자를 쳐도 찾지 못한다.
+- 한 쪽은 10개를 제안한다. 앱은 쪽 크기를 보내지 않는다.
+- `page_token`은 앱이 해석하지 않는다. 받은 값을 그대로 다시 보낸다. 같은 `query`에서만 유효하다.
+- 쪽 사이에 에셋이 더해지거나 지워져도 겹치거나 빠지지 않게 커서(마지막 항목의 `updated_at_ms`, `asset_id`)로 토큰을 만든다. 앱은 같은 `asset_id`가 두 번 와도 걸러내지 않는다.
+- 로그인한 사용자가 볼 수 있는 에셋만 준다.
+- 앱이 열 수 있는 형식(mp4, mov, jpg, jpeg, png, pdf, txt)만 준다. 그 밖의 형식은 서버가 거른다.
+
+**에셋 ID와 받기**
+
+- `asset_id`는 바뀌지 않는다. 이름을 바꿔도 같다.
+- `asset_id`를 `GetDownloadUrl(file_id)`에 그대로 넣으면 받기 주소가 나와야 한다. 받기는 14(`Range`, `ETag`)를 따른다.
+- 내용이 바뀌면 새 `asset_id`를 준다. 앱의 답변은 원본의 시각(`timeline`), 쪽, 부위 좌표를 가리키므로, 같은 ID의 내용이 바뀌면 이미 녹화한 답변이 어긋난다.
+- 세션 정보에 쓰인 에셋은 지우지 않는다. 지워야 하면 받기는 `NOT_FOUND`로 돌려주고, 앱은 `서버 파일을 받지 못했습니다` 안내를 보인다.
+
+**세션 정보를 받을 때**
+
+에셋으로 만든 원본은 세션 정보에 이렇게 들어간다. 원본 업로드(`kind=source`)는 없다.
+
+```json
+"source_files": [
+  { "origin": "TKMS_SERVER", "file_id": "AST_000812", "file_name": "EX006_루트패스_용융풀_03.mp4", "media_type": "VIDEO" }
+]
+```
+
+- `origin`이 `TKMS_SERVER`인 `file_id`는 에셋으로 찾는다. 없거나 그 사용자가 볼 수 없으면 `REJECTED`로 돌려주고 `reason`에 `file_id`를 적는다.
+- 세션 완료는 이 원본의 도착을 기다리지 않는다. 답변과 세션 정보만 보고 판단한다.
+- 같은 에셋이 여러 세션(다른 사용자, 다른 기기)에 쓰일 수 있다. `file_id`를 세션 사이에서 유일하다고 가정하지 않는다. 원본은 `(session_id, file_id)`로 구분한다.
+- 답변 업로드의 `Upload-Metadata`에서 `file_id`는 에셋 ID다.
+
+**오류**
+
+| 경우 | Connect 코드 | 앱의 처리 |
+|---|---|---|
+| 접근 토큰 만료 | `unauthenticated` | 토큰을 갱신하고 한 번 다시 부른다. 갱신이 거부되면 로그인으로 보낸다 (**앱에 아직 없음**) |
+| 볼 권한 없음 | `permission_denied` | 연결 실패와 같은 안내를 보인다 |
+| 잘못되거나 만료된 `page_token` | `invalid_argument` | 첫 쪽부터 다시 부른다 (**앱에 아직 없음**) |
+| 서버가 바쁘거나 응답 없음 | `unavailable`, `deadline_exceeded` | `서버에 연결하지 못했습니다` 안내와 `다시 시도`를 보인다 |
+| 검색 결과 없음 | 오류 아님. 빈 `assets` | 검색어가 있으면 `찾는 파일이 없습니다`, 없으면 `서버에 파일이 없습니다` |
+
+응답 제한 시간은 Ping과 같은 10초를 제안한다. 지나면 앱은 연결 실패로 본다.
+
+### 10.5 지금 Mock과 실제 연동의 차이
+
+| 항목 | 지금 Mock | 실제 연동에서 앱이 할 일 |
+|---|---|---|
+| 연결 확인 | `MockServer.isReachable()`이 false면 실패 | 호출 실패를 `AssetException`으로 바꾼다 |
+| 목록 | `sample_data.dart`의 샘플 에셋 13개 | `ListAssets` 응답을 `Asset`으로 바꾼다 |
+| 검색, 정렬, 쪽 | 앱이 소문자 부분 일치, 최근 순, 10개씩 자른다 | 서버에 맡긴다 |
+| `page_token` | 숫자(건너뛸 개수) | 서버 값을 그대로 보낸다 |
+| 형식 | 이름의 확장자로 정한다 | `media_type`을 쓰고, `MEDIA_TYPE_UNSPECIFIED`면 목록에서 뺀다 |
+| `파일 없음` 흉내 | 빈 목록 | 해당 없음 |
+| 받기 | ID가 `SAMPLE_`로 시작하면 앱에 든 샘플을 복사. 그 밖에는 `{baseUrl}/download/{id}`로 바로 받는다 | `GetDownloadUrl`로 주소를 받은 뒤 받는다 |
+
+### 10.6 앱에서 바꿀 곳
+
+경로는 `lib/src/` 기준이다. 화면(`presentation/features/add_files/`)과 유스케이스는 바꾸지 않는다.
+
+| 바꿀 일 | 위치 |
+|---|---|
+| `ListAssets` 호출과 응답 변환, 오류를 `AssetException`으로 | `data/repositories/asset_repository_impl.dart` |
+| Connect 클라이언트와 접근 토큰을 넘긴다 | `presentation/core/di/dependencies.dart` |
+| 받기 주소를 `GetDownloadUrl`로 | `data/repositories/media_repository_impl.dart` |
+| 토큰 만료와 잘못된 `page_token`의 재시도 | `data/repositories/asset_repository_impl.dart` |
+| 샘플 에셋은 디버그 빌드에만 남긴다 | `data/datasources/local/sample_data.dart` |
+
+`domain/entities/asset.dart`와 `domain/repositories/asset_repository.dart`는 이 계약과 같은 모양이라 그대로 쓴다. 서버가 필드를 더하면 그때 고친다.
+
+### 10.7 서버 팀과 정할 것
+
+- [ ] 에셋 저장소가 TKMS 안인지, 별도 시스템인지. `asset_id`의 형식
+- [ ] 사용자마다 볼 수 있는 에셋의 범위
+- [ ] 검색 범위: 이름만인지, 폴더·태그도 찾는지 (앱은 이름만)
+- [ ] 한 쪽의 개수 (제안 10)
+- [ ] 내용이 바뀐 에셋에 새 ID를 줄지, 버전을 둘지
+- [ ] 세션에 쓰인 에셋의 보관과 삭제
+- [ ] 모바일 데이터로 받을 수 있는 에셋의 최대 크기
+- [ ] 앱이 열 수 없는 형식을 서버가 거를지
