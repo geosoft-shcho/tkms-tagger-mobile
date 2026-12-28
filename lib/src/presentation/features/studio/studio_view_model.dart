@@ -22,7 +22,7 @@ import '../../navigation/app_coordinator.dart';
 /// 파일 조작 아래에 여는 상세 도구. 동시에 하나만 연다.
 enum StudioPanel { range, roi }
 
-class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
+class StudioViewModel extends StepViewModel {
   static const List<double> RATES = [0.5, 1, 1.5, 2];
   static const int NUDGE_MS = 100;
   static const int PIP_CORNER_COUNT = 3;
@@ -100,7 +100,6 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   )   : slot = PlayerSlot(openPlayer),
         super(coordinator, AppStep.studio, [_interviewUseCases, _transferUseCases, _networkUseCases]) {
     slot.addListener(_watchPlayer);
-    WidgetsBinding.instance.addObserver(this);
   }
 
   // 화면이 읽는 값
@@ -700,19 +699,14 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  @override
+  void didForeground() {
+    if (!_isPreparing) unawaited(_openRecorder());
+  }
+
   /// 전화나 앱 전환으로 화면이 가려지면 그때까지 녹화한 것을 저장한다.
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!isActive) return;
-    switch (state) {
-      case AppLifecycleState.resumed:
-        if (!_isPreparing) unawaited(_openRecorder());
-      case AppLifecycleState.hidden || AppLifecycleState.paused:
-        unawaited(_handleHidden());
-      case AppLifecycleState.inactive || AppLifecycleState.detached:
-        break;
-    }
-  }
+  void didBackground() => unawaited(_handleHidden());
 
   Future<void> _handleHidden() async {
     if (_phase.canMoveTo(RecordPhase.saving)) await didTapStop(isInterrupted: true);
@@ -723,7 +717,6 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _stopClock();
     slot.removeListener(_watchPlayer);
     _watchedPlayer?.removeListener(_handlePlayerTick);

@@ -35,6 +35,7 @@ class TransferRepositoryImpl implements TransferRepository {
   final StreamController<int> _speeds = StreamController<int>.broadcast();
   final Map<String, Upload> _uploadsByKey = {};
   bool _isDownloaderReady = false;
+  bool _isOpen = false;
   String _userId = '';
   String _createdBy = '';
   int _lastUploadNumber = 0;
@@ -45,7 +46,7 @@ class TransferRepositoryImpl implements TransferRepository {
   File get _recordFile => File('${_root.path}/users/$_userId/uploads.json');
 
   @override
-  List<Upload> get uploads => List.unmodifiable(_uploadsByKey.values);
+  List<Upload> get uploads => _isOpen ? List.unmodifiable(_uploadsByKey.values) : const [];
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -64,8 +65,16 @@ class TransferRepositoryImpl implements TransferRepository {
       final upload = UploadModel.toDomain(record);
       _uploadsByKey[upload.key] = upload;
     }
+    _isOpen = true;
     if (!_isDownloaderReady) await _startDownloader();
     await resumeWaiting();
+  }
+
+  /// 운영체제에 맡긴 업로드는 취소하지 않는다. 닫힌 동안 끝난 결과도 그 사용자의 기록에 남긴다.
+  @override
+  Future<void> close() async {
+    _isOpen = false;
+    _changes.add(null);
   }
 
   Future<void> _startDownloader() async {
@@ -269,7 +278,7 @@ class TransferRepositoryImpl implements TransferRepository {
 
   void _saveAndNotify() {
     final file = _recordFile;
-    final json = [for (final upload in uploads) UploadModel.toJson(upload)];
+    final json = [for (final upload in _uploadsByKey.values) UploadModel.toJson(upload)];
     _lastWrite = _lastWrite.then((_) => writeJsonFile(file, json)).catchError((_) {});
     _changes.add(null);
   }

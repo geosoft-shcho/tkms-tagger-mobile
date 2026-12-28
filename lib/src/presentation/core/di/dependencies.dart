@@ -28,6 +28,7 @@ import '../../../domain/use_cases/browse_use_cases.dart';
 import '../../../domain/use_cases/file_import_use_cases.dart';
 import '../../../domain/use_cases/interview_use_cases.dart';
 import '../../../domain/use_cases/network_use_cases.dart';
+import '../../../domain/use_cases/session_use_cases.dart';
 import '../../../domain/use_cases/transfer_use_cases.dart';
 import '../../app_view_model.dart';
 import '../../navigation/app_coordinator.dart';
@@ -66,8 +67,10 @@ void registerUseCases({DateTime Function() now = DateTime.now}) {
       TransferUseCases(locator(), locator(), locator(), locator<InterviewUseCases>()),
     )
     ..registerSingleton(NetworkUseCases(locator(), locator<TransferUseCases>(), now: now))
+    ..registerSingleton(SessionUseCases(locator(), locator(), locator(), locator(), locator()))
     ..registerSingleton(AppCoordinator())
     ..registerSingleton(AppViewModel(
+      locator(),
       locator(),
       locator(),
       locator(),

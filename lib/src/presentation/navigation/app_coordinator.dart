@@ -27,6 +27,9 @@ class AppCoordinator {
   /// 지금 보이는 업무 화면. 스플래시와 로그인에서는 null
   final ValueNotifier<AppStep?> currentStep = ValueNotifier(null);
 
+  /// 앱이 화면에 보이는지. 전화나 앱 전환으로 가려지면 false
+  final ValueNotifier<bool> isAppVisible = ValueNotifier(true);
+
   AppStep _returnStep = AppStep.home;
   String? _redoAnnotationId;
   String? _openedAnnotationId;

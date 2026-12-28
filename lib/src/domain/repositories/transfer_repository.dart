@@ -5,6 +5,9 @@ abstract class TransferRepository {
   /// 닫힌 동안의 결과를 받아 오고, 끝나지 않은 전송을 이어 간다.
   Future<void> open({required String userId, required String createdBy});
 
+  /// 로그아웃할 때 전송 기록을 더는 보여 주지 않는다. 닫힌 동안 끝난 결과는 기기의 기록에 남긴다.
+  Future<void> close();
+
   List<Upload> get uploads;
 
   Stream<void> get changes;

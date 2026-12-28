@@ -14,25 +14,11 @@ class TaggerApp extends StatefulWidget {
   State<TaggerApp> createState() => _TaggerAppState();
 }
 
-class _TaggerAppState extends State<TaggerApp> with WidgetsBindingObserver {
+class _TaggerAppState extends State<TaggerApp> {
   final _router = createAppRouter();
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final viewModel = locator<AppViewModel>();
-    if (state == AppLifecycleState.resumed) viewModel.didResume();
-    if (state == AppLifecycleState.paused) viewModel.didPause();
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _router.dispose();
     super.dispose();
   }

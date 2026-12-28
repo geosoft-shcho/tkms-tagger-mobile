@@ -39,6 +39,12 @@ class FileImportUseCases with Observable {
     notifyChanged();
   }
 
+  /// 로그아웃할 때 목록만 비운다. 찍은 파일은 기기에 남아 다시 로그인하면 되찾는다.
+  void close() {
+    _captures = const [];
+    notifyChanged();
+  }
+
   Future<void> removeCapture(NewFile file) async {
     _captures = [..._captures]..remove(file);
     notifyChanged();

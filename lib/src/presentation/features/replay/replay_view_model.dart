@@ -125,6 +125,12 @@ class ReplayViewModel extends StepViewModel {
     _closePlayers();
   }
 
+  @override
+  void didBackground() {
+    unawaited(sourceSlot.player?.pause());
+    unawaited(answerSlot.player?.pause());
+  }
+
   void didTapAnswer(String annotationId) {
     _isAllClosed = opened?.id == annotationId;
     _openId = annotationId;

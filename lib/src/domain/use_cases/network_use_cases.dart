@@ -49,6 +49,14 @@ class NetworkUseCases with Observable {
     _subscriptions.clear();
   }
 
+  /// 로그아웃할 때 감시를 멈추고 판정을 처음으로 되돌린다.
+  void close() {
+    stop();
+    _tickCount = 0;
+    _snapshot = NetSnapshot(changedAt: _now());
+    notifyChanged();
+  }
+
   Future<void> checkServer() async {
     if (_isPinging) return;
     _isPinging = true;

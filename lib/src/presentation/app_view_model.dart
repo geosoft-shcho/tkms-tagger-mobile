@@ -11,6 +11,7 @@ import '../domain/use_cases/auth_use_cases.dart';
 import '../domain/use_cases/file_import_use_cases.dart';
 import '../domain/use_cases/interview_use_cases.dart';
 import '../domain/use_cases/network_use_cases.dart';
+import '../domain/use_cases/session_use_cases.dart';
 import '../domain/use_cases/transfer_use_cases.dart';
 import 'navigation/app_coordinator.dart';
 
@@ -24,9 +25,10 @@ class AppViewModel extends ChangeNotifier {
   final FileImportUseCases _fileImportUseCases;
   final TransferUseCases _transferUseCases;
   final NetworkUseCases _networkUseCases;
+  final SessionUseCases _sessionUseCases;
   final AppCoordinator _coordinator;
   final List<StreamSubscription<void>> _subscriptions = [];
-  String? _openedUserId;
+  late final AppLifecycleListener _lifecycleListener;
   String? _message;
   Object? _lastUndoToken;
   Timer? _messageTimer;
@@ -38,8 +40,14 @@ class AppViewModel extends ChangeNotifier {
     this._fileImportUseCases,
     this._transferUseCases,
     this._networkUseCases,
+    this._sessionUseCases,
     this._coordinator,
   ) {
+    _lifecycleListener = AppLifecycleListener(
+      onHide: () => _coordinator.isAppVisible.value = false,
+      onPause: _networkUseCases.stop,
+      onResume: _handleResume,
+    );
     _subscriptions
       ..add(_authUseCases.changes.listen((_) => _handleAuthChange()))
       ..add(_interviewUseCases.changes.listen((_) => _handleInterviewChange()))
@@ -74,16 +82,6 @@ class AppViewModel extends ChangeNotifier {
   Future<StorageUsage> measureUsage() => _interviewUseCases.measureUsage();
 
   Future<void> start() => _authUseCases.restore();
-
-  void didResume() {
-    if (user == null) return;
-    _networkUseCases.start();
-    unawaited(_authUseCases.refresh());
-    unawaited(_transferUseCases.resumeWaiting());
-  }
-
-  /// 앱이 닫힌 동안의 전송은 운영체제가 맡는다.
-  void didPause() => _networkUseCases.stop();
 
   void showMessage(String message) {
     _message = message;
@@ -134,28 +132,23 @@ class AppViewModel extends ChangeNotifier {
     _coordinator.go(AppStep.replay);
   }
 
-  void _handleAuthChange() {
-    final user = this.user;
-    if (user?.id != _openedUserId) {
-      _openedUserId = user?.id;
-      if (user == null) {
-        _networkUseCases.stop();
-        _interviewUseCases.close();
-      } else {
-        unawaited(_openWorkspace(user));
-      }
+  /// 앱이 닫힌 동안의 전송은 운영체제가 맡는다. 다시 보이면 감시와 밀린 전송을 이어 간다.
+  void _handleResume() {
+    if (_sessionUseCases.isOpen) {
+      _networkUseCases.start();
+      unawaited(_authUseCases.refresh());
+      unawaited(_transferUseCases.resumeWaiting());
     }
+    _coordinator.isAppVisible.value = true;
+  }
+
+  void _handleAuthChange() {
+    unawaited(_syncSession());
     notifyListeners();
   }
 
-  Future<void> _openWorkspace(User user) async {
-    await _interviewUseCases.open(userId: user.id, userName: user.name);
-    if (_openedUserId != user.id) return;
-    await _transferUseCases.open(user.id);
-    if (_openedUserId != user.id) return;
-    _networkUseCases.start();
-    await _authUseCases.refresh();
-    await _fileImportUseCases.open(user.id);
+  Future<void> _syncSession() async {
+    if (!await _sessionUseCases.sync(user)) return;
     final captureCount = _fileImportUseCases.captures.length;
     if (captureCount > 0) showMessage('촬영한 파일 $captureCount개가 남아 있습니다. 파일 추가에서 이어서 묶으세요.');
   }
@@ -175,6 +168,7 @@ class AppViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _messageTimer?.cancel();
     _undoTimer?.cancel();
     for (final subscription in _subscriptions) {

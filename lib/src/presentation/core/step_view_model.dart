@@ -18,6 +18,7 @@ abstract class StepViewModel extends ChangeNotifier {
       _subscriptions.add(source.changes.listen((_) => notifyListeners()));
     }
     coordinator.currentStep.addListener(_handleStepChange);
+    coordinator.isAppVisible.addListener(_handleVisibilityChange);
     scheduleMicrotask(_handleStepChange);
   }
 
@@ -30,6 +31,17 @@ abstract class StepViewModel extends ChangeNotifier {
 
   /// 다른 화면으로 옮겼을 때
   void didLeave() {}
+
+  /// 보이는 화면에서 앱이 다시 보이게 됐을 때
+  void didForeground() {}
+
+  /// 보이는 화면에서 앱이 가려졌을 때
+  void didBackground() {}
+
+  void _handleVisibilityChange() {
+    if (!_isActive) return;
+    coordinator.isAppVisible.value ? didForeground() : didBackground();
+  }
 
   void _handleStepChange() {
     final isActive = !_isDisposed && coordinator.currentStep.value == step;
@@ -47,6 +59,7 @@ abstract class StepViewModel extends ChangeNotifier {
   @override
   void dispose() {
     coordinator.currentStep.removeListener(_handleStepChange);
+    coordinator.isAppVisible.removeListener(_handleVisibilityChange);
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }

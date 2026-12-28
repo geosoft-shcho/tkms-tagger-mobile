@@ -185,14 +185,15 @@ NewFile newFile(String name, {bool isCapturedInApp = false, bool isReadable = tr
       read: () => isReadable ? Stream.value([1, 2, 3]) : Stream.error(Exception('읽기 실패')),
     );
 
-/// 올리는 과정을 테스트가 직접 움직인다.
+/// 올리는 과정을 테스트가 직접 움직인다. 닫혀 있어도 [finish]는 기록을 바꾼다.
 class FakeTransferRepository implements TransferRepository {
   final Map<String, Upload> uploadsByKey = {};
   final StreamController<void> _changes = StreamController.broadcast(sync: true);
+  bool _isOpen = false;
   int resumeCount = 0;
 
   @override
-  List<Upload> get uploads => uploadsByKey.values.toList();
+  List<Upload> get uploads => _isOpen ? uploadsByKey.values.toList() : const [];
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -201,7 +202,13 @@ class FakeTransferRepository implements TransferRepository {
   Stream<int> get speeds => const Stream.empty();
 
   @override
-  Future<void> open({required String userId, required String createdBy}) async {}
+  Future<void> open({required String userId, required String createdBy}) async => _isOpen = true;
+
+  @override
+  Future<void> close() async {
+    _isOpen = false;
+    _changes.add(null);
+  }
 
   @override
   Future<void> enqueueSource({

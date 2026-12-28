@@ -104,6 +104,9 @@ class MetadataViewModel extends StepViewModel {
     unawaited(slot.close());
   }
 
+  @override
+  void didBackground() => unawaited(slot.player?.pause());
+
   /// 지금 파일이 바뀌면 미리보기를 처음 위치에서 다시 연다.
   void _syncPreview() {
     if (interview == null) return;

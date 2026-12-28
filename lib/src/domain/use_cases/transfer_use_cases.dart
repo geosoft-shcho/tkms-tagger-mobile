@@ -53,6 +53,14 @@ class TransferUseCases with Observable {
         keys.length;
   }
 
+  Future<void> close() async {
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    _downloadsByFileId.clear();
+    await _repository.close();
+    notifyChanged();
+  }
+
   Future<void> open(String userId) async {
     await _subscription?.cancel();
     _subscription = _repository.changes.listen((_) => _handleUploadChange());

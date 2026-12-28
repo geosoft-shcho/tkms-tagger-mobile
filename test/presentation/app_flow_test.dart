@@ -1,8 +1,13 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/data/models/session_manifest_model.dart';
+import 'package:tkms_tagger/src/domain/entities/net_condition.dart';
 import 'package:tkms_tagger/src/domain/entities/source_file.dart';
+import 'package:tkms_tagger/src/domain/entities/upload.dart';
 import 'package:tkms_tagger/src/domain/repositories/auth_repository.dart';
+import 'package:tkms_tagger/src/domain/use_cases/file_import_use_cases.dart';
+import 'package:tkms_tagger/src/domain/use_cases/transfer_use_cases.dart';
+import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
 import 'package:tkms_tagger/src/presentation/core/themes/app_theme.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_header.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/bottom_nav.dart';
@@ -35,6 +40,36 @@ void main() {
     await app.tapNamed('계정: 이엔지니어');
     await app.tapText('로그아웃');
     expect(app.coordinator.currentStep.value, isNull);
+  });
+
+  appTest('로그아웃하면 인터뷰, 촬영 목록, 전송 기록을 비우고 통신 판정을 처음으로 되돌린다', (app) async {
+    app.fileImport.leftCaptures = [newFile('현장사진_1.jpg', isCapturedInApp: true)];
+    await app.start();
+    await app.open(AppStep.studio);
+    await app.record();
+    await app.causeCondition(NetCondition.offline);
+    expect(app.transfer.uploads, isNotEmpty);
+    await app.appViewModel.didTapLogout();
+    await app.settle();
+    expect(app.interviewUseCases.interviews, isEmpty);
+    expect(locator<FileImportUseCases>().captures, isEmpty);
+    expect(locator<TransferUseCases>().uploads, isEmpty);
+    expect(app.networkUseCases.condition, NetCondition.normal);
+  });
+
+  appTest('로그아웃한 동안 끝난 업로드는 다시 로그인해도 다시 올리지 않는다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    await app.record();
+    expect(locator<TransferUseCases>().pendingCount, greaterThan(0));
+    await app.appViewModel.didTapLogout();
+    await app.settle();
+    app.transfer.finish((_) => true);
+    await app.tap(find.widgetWithText(Button, '로그인'));
+    final uploads = locator<TransferUseCases>().uploads;
+    expect(uploads, isNotEmpty);
+    expect(uploads.every((u) => u.status == UploadStatus.done), isTrue);
+    expect(locator<TransferUseCases>().pendingCount, 0);
   });
 
   appTest('하단 메뉴는 갈 수 없는 이유를 알려준다', (app) async {

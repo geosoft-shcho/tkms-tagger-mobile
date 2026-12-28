@@ -24,6 +24,23 @@ void main() {
     expect(FakePlayer.openPlayers, isEmpty);
   });
 
+  appTest('재생 중 앱이 가려지면 미리보기를 멈춘다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    final player = FakePlayer.openPlayers.single;
+    await player.play();
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
+      app.tester.binding.handleAppLifecycleStateChanged(state);
+      await app.settle();
+    }
+    expect(player.isPlaying, isFalse);
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      app.tester.binding.handleAppLifecycleStateChanged(state);
+      await app.settle();
+    }
+    expect(player.isPlaying, isFalse);
+  });
+
   appTest('미리보기를 밀면 넘어가고, 끝에서나 입력란 위에서는 넘어가지 않는다', (app) async {
     await app.start();
     await app.open(AppStep.metadata);
