@@ -352,10 +352,11 @@ class _ModeGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isAudio = viewModel.mode == RecordMode.audio;
+    final isBack = viewModel.facing == CameraFacing.back;
     return ToolGroup(
       icon: FluentIcons.record2,
       title: '녹화 방식',
-      trailing: isAudio ? '음성만 녹음' : '영상+음성 녹화',
+      trailing: isAudio ? '음성만 녹음' : '영상+음성 녹화 · ${isBack ? '뒤' : '앞'} 카메라',
       semanticsLabel: '녹화 방식',
       children: [
         ToolRow(
@@ -376,6 +377,25 @@ class _ModeGroup extends StatelessWidget {
             ),
           ],
         ),
+        if (!isAudio)
+          ToolRow(
+            children: [
+              IconAction(
+                icon: FluentIcons.camera,
+                name: '뒤 카메라로 녹화',
+                label: '뒤 카메라',
+                isOn: isBack,
+                onPressed: () => viewModel.didTapFacing(CameraFacing.back),
+              ),
+              IconAction(
+                icon: FluentIcons.front_camera,
+                name: '앞 카메라로 녹화',
+                label: '앞 카메라',
+                isOn: !isBack,
+                onPressed: () => viewModel.didTapFacing(CameraFacing.front),
+              ),
+            ],
+          ),
         if (viewModel.shouldSuggestAudio)
           Text('음성만 녹음하면 더 빨리 전송됩니다.', style: context.typography.caption),
       ],

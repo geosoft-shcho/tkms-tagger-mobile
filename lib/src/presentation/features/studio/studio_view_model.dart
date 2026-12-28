@@ -47,6 +47,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
 
   RecordPhase _phase = RecordPhase.idle;
   RecordMode _mode = RecordMode.videoAudio;
+  CameraFacing _facing = CameraFacing.back;
   AnswerRecorder? _recorder;
   bool _isRecorderReady = false;
 
@@ -145,6 +146,8 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   bool get isInterrupted => _isInterrupted;
 
   RecordMode get mode => _mode;
+
+  CameraFacing get facing => _facing;
 
   Widget? buildCameraPreview() => _isRecorderReady ? _recorder?.buildPreview() : null;
 
@@ -502,6 +505,15 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
     await _openRecorder();
   }
 
+  Future<void> didTapFacing(CameraFacing facing) async {
+    if (_facing == facing || isRecording || _mode == RecordMode.audio) return;
+    _facing = facing;
+    _isDenied = false;
+    notifyListeners();
+    await _closeRecorder();
+    await _openRecorder();
+  }
+
   /// 시작하지 못하면 이유를 돌려준다.
   Future<RecordFailure?> didTapRecord() async {
     if (!_phase.canMoveTo(RecordPhase.preparing)) return null;
@@ -581,7 +593,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
 
   Future<void> _openRecorder({bool shouldThrow = false}) async {
     if (_isRecorderReady || (_isDenied && !shouldThrow)) return;
-    final recorder = _recorder ??= _createRecorder(_mode);
+    final recorder = _recorder ??= _createRecorder(_mode, _facing);
     _isPreparing = true;
     try {
       await recorder.prepare();

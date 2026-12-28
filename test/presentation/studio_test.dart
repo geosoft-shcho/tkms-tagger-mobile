@@ -36,6 +36,26 @@ void main() {
     expect(app.interviewUseCases.currentFile!.name, '탱크용접_시공도면.pdf');
   });
 
+  appTest('뒤 카메라로 열고, 녹화 전에만 앞 카메라로 바꿀 수 있다', (app) async {
+    await openStudio(app);
+    expect(FakeRecorder.lastFacing, CameraFacing.back);
+    await app.tapNamed('앞 카메라로 녹화');
+    expect(FakeRecorder.lastFacing, CameraFacing.front);
+    expect(studioOf(app).facing, CameraFacing.front);
+    await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    expect(app.named('뒤 카메라로 녹화'), findsNothing);
+    await app.tapText('녹화 끝내기');
+    expect(app.interviewUseCases.openInterview!.annotations.single.mode, RecordMode.videoAudio);
+  });
+
+  appTest('음성만 녹음하면 카메라를 고르지 않는다', (app) async {
+    await openStudio(app);
+    await app.tapNamed('음성만 녹음');
+    expect(app.named('앞 카메라로 녹화'), findsNothing);
+    expect(app.named('뒤 카메라로 녹화'), findsNothing);
+  });
+
   appTest('추가 녹화는 다음 답변자로 바꾸고 질문, 구간, 부위, 녹화 방식을 그대로 쓴다', (app) async {
     await openStudio(app, interviewees: ['정명장', '박명장']);
     await app.tapNamed('음성만 녹음');

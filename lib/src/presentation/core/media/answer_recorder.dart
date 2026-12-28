@@ -18,7 +18,10 @@ class RecordException implements Exception {
   const RecordException(this.failure);
 }
 
-typedef CreateRecorder = AnswerRecorder Function(RecordMode mode);
+/// 답변을 영상으로 찍을 카메라
+enum CameraFacing { front, back }
+
+typedef CreateRecorder = AnswerRecorder Function(RecordMode mode, CameraFacing facing);
 
 /// 답변 녹화. 실패하면 [RecordException]을 던진다.
 abstract class AnswerRecorder {
@@ -39,8 +42,8 @@ abstract class AnswerRecorder {
   Future<void> close();
 }
 
-AnswerRecorder createAnswerRecorder(RecordMode mode) =>
-    mode == RecordMode.audio ? _AudioAnswerRecorder() : _CameraAnswerRecorder();
+AnswerRecorder createAnswerRecorder(RecordMode mode, CameraFacing facing) =>
+    mode == RecordMode.audio ? _AudioAnswerRecorder() : _CameraAnswerRecorder(facing);
 
 class _CameraAnswerRecorder implements AnswerRecorder {
   static const Set<String> _DENIED_CODES = {
@@ -52,9 +55,12 @@ class _CameraAnswerRecorder implements AnswerRecorder {
     'AudioAccessRestricted',
   };
 
+  final CameraFacing _facing;
   final Stopwatch _stopwatch = Stopwatch();
   CameraController? _controller;
   bool _isClosed = false;
+
+  _CameraAnswerRecorder(this._facing);
 
   @override
   Stream<double> get levels => const Stream.empty();
@@ -76,8 +82,9 @@ class _CameraAnswerRecorder implements AnswerRecorder {
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) throw const RecordException(RecordFailure.startFailed);
-      final front = cameras.where((c) => c.lensDirection == CameraLensDirection.front).firstOrNull;
-      final controller = CameraController(front ?? cameras.first, ResolutionPreset.medium);
+      final direction = _facing == CameraFacing.front ? CameraLensDirection.front : CameraLensDirection.back;
+      final chosen = cameras.where((c) => c.lensDirection == direction).firstOrNull;
+      final controller = CameraController(chosen ?? cameras.first, ResolutionPreset.medium);
       try {
         await controller.initialize();
       } on CameraException {

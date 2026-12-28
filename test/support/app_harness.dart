@@ -50,6 +50,7 @@ class AppHarness {
     FakeRecorder.failure = FakeRecorder.prepareFailure = null;
     FakeRecorder.prepareCount = 0;
     FakeRecorder.prepareDelay = Duration.zero;
+    FakeRecorder.lastFacing = null;
     resize(size);
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {

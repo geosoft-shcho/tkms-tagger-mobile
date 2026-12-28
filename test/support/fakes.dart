@@ -321,9 +321,14 @@ class FakeRecorder implements AnswerRecorder {
   /// 권한 창에 답하는 데 걸리는 시간
   static Duration prepareDelay = Duration.zero;
 
+  /// 마지막으로 만든 녹화기의 카메라
+  static CameraFacing? lastFacing;
+
   final RecordMode mode;
 
-  FakeRecorder(this.mode);
+  FakeRecorder(this.mode, CameraFacing facing) {
+    lastFacing = facing;
+  }
 
   @override
   Future<void> prepare() async {
