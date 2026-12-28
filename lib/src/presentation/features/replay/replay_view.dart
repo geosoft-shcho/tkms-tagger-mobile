@@ -5,6 +5,7 @@ import '../../../domain/entities/annotation.dart';
 import '../../../domain/entities/interview.dart';
 import '../../../domain/entities/source_file.dart';
 import '../../core/format.dart';
+import '../../core/themes/app_icons.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/accordion_list.dart';
 import '../../core/widgets/app_buttons.dart';
@@ -61,7 +62,7 @@ class ReplayView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: AppSizes.GAP_M,
           children: [
-            Icon(FluentIcons.record2, size: AppSizes.TOUCH, color: context.palette.lineStrong),
+            Icon(AppIcons.RECORD, size: AppSizes.TOUCH, color: context.palette.lineStrong),
             Text('아직 녹화한 답변이 없습니다', style: context.typography.bodyLarge),
             ChoiceButton(label: '녹화하러 가기', onPressed: viewModel.didTapGoToStudio),
           ],
@@ -84,7 +85,7 @@ class ReplayView extends StatelessWidget {
               if (interview.hasMultipleFiles) _buildFileTitle(context, index, file),
               if (file.annotations.isEmpty)
                 MenuButton(
-                  icon: FluentIcons.record2,
+                  icon: AppIcons.RECORD,
                   label: '이 파일 녹화하러 가기',
                   onPressed: () => viewModel.didTapRecordFile(file.id),
                 )

@@ -6,6 +6,7 @@ import '../../../domain/entities/record_phase.dart';
 import '../../../domain/entities/source_file.dart';
 import '../../core/format.dart';
 import '../../core/media/answer_recorder.dart';
+import '../../core/themes/app_icons.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/app_dialog.dart';
@@ -360,7 +361,7 @@ class _ModeGroup extends StatelessWidget {
     final isAudio = viewModel.mode == RecordMode.audio;
     final isBack = viewModel.facing == CameraFacing.back;
     return ToolGroup(
-      icon: FluentIcons.record2,
+      icon: AppIcons.RECORD,
       title: '녹화 방식',
       trailing: isAudio ? '음성만 녹음' : '영상+음성 녹화 · ${isBack ? '뒤' : '앞'} 카메라',
       semanticsLabel: '녹화 방식',
@@ -415,7 +416,7 @@ class _StudioFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (viewModel.phase) {
         RecordPhase.idle || RecordPhase.error => PrimaryButton(
-            icon: FluentIcons.circle_fill,
+            icon: AppIcons.RECORD,
             label: '녹화 시작',
             isRecording: true,
             onPressed: () => _handleRecord(context, viewModel.didTapRecord),
@@ -436,7 +437,7 @@ class _StudioFooter extends StatelessWidget {
         children: [
           Expanded(
             child: ChoiceButton(
-              icon: isPaused ? FluentIcons.circle_fill : FluentIcons.pause,
+              icon: isPaused ? AppIcons.RECORD : FluentIcons.pause,
               label: isPaused ? '이어서 녹화' : '잠시 멈춤',
               onPressed: canStop ? (isPaused ? viewModel.didTapResume : viewModel.didTapPause) : null,
             ),

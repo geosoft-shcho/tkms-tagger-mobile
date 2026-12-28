@@ -1,10 +1,12 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
+import '../core/themes/app_icons.dart';
+
 /// 업무 화면 4개. 순서가 하단 메뉴의 순서다.
 enum AppStep {
   home('/home', '파일 선택', FluentIcons.folder_horizontal),
   metadata('/metadata', '인터뷰 준비', FluentIcons.bulleted_list),
-  studio('/studio', '질문·녹화', FluentIcons.record2),
+  studio('/studio', '질문·녹화', AppIcons.RECORD),
   replay('/replay', '확인·전송', FluentIcons.send);
 
   final String path;
