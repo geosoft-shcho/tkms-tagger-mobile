@@ -1,6 +1,6 @@
 # TKMS Tagger 서버 연동 API 목록
 
-작성일 2026-12-27. 앱 커밋 `570e919` 기준.
+작성일 2026-12-27. 앱 커밋 `570e919` 기준. 9장은 2026-12-28에 앱 커밋 `083e606` 기준으로 더했다.
 
 앱을 실제 TKMS 서버에 연결하려면 서버가 제공해야 하는 API를 정리한다. 앱 개발자와 서버 팀이 함께 본다. **모두 앱 쪽 제안이며 확정된 것이 없다.** 앱에서 서버를 연동하는 작업은 이 목록을 확정한 뒤 별도 작업 프롬프트로 진행한다.
 
@@ -141,3 +141,125 @@
 - [ ] 인터뷰 하나에 넣을 수 있는 파일 수
 - [ ] STT 결과의 시간 단위와 답변 연결 방식
 - [ ] 5장의 보완할 점 5가지
+- [ ] 답변자를 이름으로만 구분할지, 서버가 답변자 ID를 줄지 (9.4)
+- [ ] `metadata.interviewee`(첫 번째 답변자)를 남길지 (9.4)
+
+## 9. 답변자가 여러 명인 인터뷰의 전송
+
+한 인터뷰에 답변자가 여러 명일 때 앱이 보내는 세션 정보의 구조와, 서버가 그것을 받는 방법을 정리한다. 확인·전송 화면의 `{ }`(전송 데이터)에 보이는 JSON이 그대로 서버로 간다. 만드는 코드는 `lib/src/data/models/session_manifest_model.dart`다.
+
+### 9.1 답변자가 들어가는 곳
+
+| 위치 | 값 | 뜻 |
+|---|---|---|
+| `metadata.interviewees[]` | 이름 목록 | 이 인터뷰의 답변자 전부. 고른 순서대로다 |
+| `metadata.interviewee` | 이름 하나 | 첫 번째 답변자. 초안과 맞추려고 둔 값이다 |
+| `tacit_annotations[].interviewee` | 이름 하나 | 그 답변을 녹화한 사람 |
+
+- 답변자는 **이름 문자열로만** 구분한다. 답변자 ID는 없다.
+- 업로드 메타데이터(`Upload-Metadata`)에는 답변자가 없다. 답변 파일의 답변자는 `annotation_id`로 세션 정보의 `tacit_annotations[]`를 찾아 알아낸다.
+- `expected_questions[]`는 원본별 목록이고 답변자별이 아니다. 답변자 모두가 같은 질문 목록을 함께 쓴다.
+
+### 9.2 답변 하나의 단위
+
+`tacit_annotations[]`의 항목 하나는 **원본 하나 × 질문 하나 × 답변자 한 명 × 녹화 파일 하나**다.
+
+- 같은 질문에 3명이 답하면 답변 3건, 답변 파일 3개, `kind=answer` 업로드 3건이 된다.
+- 답변 ID는 인터뷰 안의 순번(`TAG_01`, `TAG_02` …)이고, 답변 파일은 `resp_{답변 ID}.mp4` 또는 `.wav`다.
+- 녹화 한 번에 한 사람이다. 여러 명이 함께 말한 녹화를 한 답변으로 묶는 기능은 없다.
+
+예: 질문 2개, 답변자 2명(김명장, 박명장). 첫 질문은 둘 다, 둘째 질문은 김명장만 답했다. 필요한 필드만 남겼다.
+
+```json
+{
+  "session_id": "S_1766900000000",
+  "revision": 1,
+  "metadata": {
+    "interviewer": "이엔지니어",
+    "interviewee": "김명장",
+    "interviewees": ["김명장", "박명장"]
+  },
+  "expected_questions": [
+    { "file_id": "FILE_1", "question": "용융풀이 처질 때 무엇을 보나요?", "is_default": false, "ref_ms": 12000 },
+    { "file_id": "FILE_1", "question": "토치 각도는 언제 바꾸나요?", "is_default": false, "ref_ms": 48000 }
+  ],
+  "tacit_annotations": [
+    {
+      "annotation_id": "TAG_01", "file_id": "FILE_1",
+      "question": "용융풀이 처질 때 무엇을 보나요?", "interviewee": "김명장",
+      "timeline": { "start_ms": 10000, "end_ms": 18000 },
+      "expert_response": { "record_type": "VIDEO_AUDIO", "media_file": "resp_TAG_01.mp4", "duration_ms": 41000 }
+    },
+    {
+      "annotation_id": "TAG_02", "file_id": "FILE_1",
+      "question": "용융풀이 처질 때 무엇을 보나요?", "interviewee": "박명장",
+      "timeline": { "start_ms": 10000, "end_ms": 18000 },
+      "expert_response": { "record_type": "AUDIO", "media_file": "resp_TAG_02.wav", "duration_ms": 27000 }
+    },
+    {
+      "annotation_id": "TAG_03", "file_id": "FILE_1",
+      "question": "토치 각도는 언제 바꾸나요?", "interviewee": "김명장",
+      "timeline": { "start_ms": 45000, "end_ms": 52000 },
+      "expert_response": { "record_type": "VIDEO_AUDIO", "media_file": "resp_TAG_03.mp4", "duration_ms": 35000 }
+    }
+  ],
+  "uploads": [
+    { "upload_id": "UP_engineer01_1766900100000", "kind": "answer", "file_id": "FILE_1", "annotation_id": "TAG_01", "size": 18234567, "crc32": "9a1b2c3d" },
+    { "upload_id": "UP_engineer01_1766900200000", "kind": "answer", "file_id": "FILE_1", "annotation_id": "TAG_02", "size": 1296044, "crc32": "0f1e2d3c" },
+    { "upload_id": "UP_engineer01_1766900300000", "kind": "answer", "file_id": "FILE_1", "annotation_id": "TAG_03", "size": 15022311, "crc32": "77aa88bb" }
+  ]
+}
+```
+
+같은 질문이라도 답변자마다 구간(`timeline`), 부위(`screen_roi`), 녹화 방식(`record_type`)이 다를 수 있다.
+
+### 9.3 앱이 지키는 규칙
+
+서버는 아래를 전제로 받아도 된다. 다만 앱 버전이 섞일 수 있으므로 9.4의 검사는 서버도 한다.
+
+| 규칙 | 코드 |
+|---|---|
+| `tacit_annotations[].interviewee`는 항상 `metadata.interviewees[]`에 있다. 답변이 있는 답변자는 목록에서 뺄 수 없다 | `InterviewUseCases.toggleInterviewee` |
+| 같은 원본·같은 질문·같은 답변자의 답변은 하나다. 다시 녹화하면 `annotation_id`는 그대로이고 답변 파일을 새로 저장해 새 `upload_id`로 올린다. 이전 파일이 기기에 남아 있으면 이름에 `_r2`처럼 번호가 붙는다 | `InterviewUseCases.saveAnswer`, `SourceFile.findAnswer` |
+| 답변이 하나도 없는 답변자도 `interviewees[]`에 남을 수 있다 | `InterviewInfo` |
+| 질문은 한 사람이라도 답하면 "답한 질문"으로 센다. 보내기 전 경고도 이 기준이고, 답변자별로 빠진 답은 막지 않는다 | `SourceFile.isAnswered`, `SendDialog` |
+| 답변자는 녹화 화면에서도 더할 수 있다. 보낸 뒤 더하면 `수정본 다시 보내기`로 `revision`이 커진 세션 정보 전체가 다시 간다 | `StudioViewModel`, `TransferUseCases.send` |
+
+### 9.4 서버 구현 가이드
+
+**저장 구조**
+
+- 세션 하나에 답변자 여러 명(`session_id`, 이름, 순서)을 둔다.
+- 답변은 `(session_id, annotation_id)`로 구분하고, 답변자는 `(session_id, 이름)`으로 연결한다.
+- 답변 파일은 `annotation_id`와 `upload_id`로 연결한다. 같은 `annotation_id`에 업로드가 여러 개면 가장 높은 `revision`의 `uploads[]`에 적힌 것만 쓴다.
+
+**받을 때 검사**
+
+- `tacit_annotations[].interviewee`가 `interviewees[]`에 없으면 `REJECTED`로 돌려주고 `reason`에 그 이름을 적는다.
+- 같은 `(file_id, question, interviewee)`가 두 번 나오면 `REJECTED`로 돌려준다.
+- 답변자 목록은 합치지 않는다. 최신 `revision`의 `interviewees[]`로 바꾼다. 빠진 답변도 최신 `revision`에 없으면 지운 것으로 본다.
+
+**완료와 자막**
+
+- 세션 완료는 답변자 수와 관계없다. 세션 정보에 적힌 파일이 모두 도착하면 완료다. 답변자별로 모든 질문에 답했는지는 검사하지 않는다.
+- 녹화 한 번이 한 사람이므로 STT에서 화자를 나눌 필요가 없다. `GetTranscription`의 `Utterance.annotation_id`로 답변자를 알 수 있다. 다만 녹화에 다른 사람 목소리가 섞일 수 있다.
+
+**서버 파일 목록 (`ListFiles`)**
+
+- 서버 파일도 `interviewees[]` 전체를 돌려준다.
+- 앱의 파일 선택 화면은 이름 검색에 모든 답변자를 쓰지만, `답변자별` 묶기에는 첫 번째 답변자만 쓴다(`domain/use_cases/browse_use_cases.dart`). 여러 명을 모두 묶기에 넣을지는 앱에서 따로 정한다.
+
+**정할 것**
+
+1. **답변자 ID가 없다.** 동명이인, 이름 오타, 개명을 구분하지 못한다. 서버에 사람 목록 API가 있으면 `interviewees[]`를 `{id, name}`으로, `tacit_annotations[].interviewee`를 `interviewee_id`로 바꾸는 것을 제안한다.
+2. **`metadata.interviewee`가 겹친다.** `interviewees[0]`와 같은 값이다. 서버가 `interviewees[]`만 쓰면 빼는 것을 제안한다.
+
+### 9.5 앱에서 바꿀 곳 (답변자 ID를 도입하면)
+
+| 바꿀 일 | 위치 (`lib/src/` 기준) |
+|---|---|
+| 답변자 목록과 답변의 답변자를 ID로 | `domain/entities/interview.dart`의 `InterviewInfo.interviewees`, `domain/entities/annotation.dart`의 `interviewee` |
+| 기기 저장과 이전 데이터 읽기 | `data/models/interview_model.dart` |
+| 세션 정보 | `data/models/session_manifest_model.dart` |
+| 최근 답변자 | `data/repositories/settings_repository_impl.dart` |
+| 묶기와 검색 | `domain/use_cases/browse_use_cases.dart` |
