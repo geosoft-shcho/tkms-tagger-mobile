@@ -27,12 +27,6 @@ class QuestionEditor extends StatelessWidget {
       trailing: '${hasMultipleFiles ? '파일 $order / $fileCount · ' : ''}질문 ${file.questions.length}개',
       semanticsLabel: '이 파일의 예상 질문: ${file.name}',
       children: [
-        Text(
-          '이 파일을 보며 명장에게 물을 질문입니다.'
-          '${file.type == MediaType.image ? '' : ' 위치 연결을 누르면 미리보기의 지금 위치를 질문에 연결합니다.'}'
-          '${hasMultipleFiles ? ' 파일 순서대로 묻습니다.' : ''}',
-          style: context.typography.caption,
-        ),
         if (hasMultipleFiles)
           ToolSubgroup(
             title: '파일 조작 · 순서 $order/$fileCount',

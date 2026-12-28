@@ -225,7 +225,6 @@ class _MetadataViewState extends State<MetadataView> {
                 ),
             ],
           ),
-        Text('질문 위치 연결은 세로 화면에서 합니다.', style: context.typography.caption),
       ],
     );
   }

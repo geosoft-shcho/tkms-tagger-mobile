@@ -53,12 +53,4 @@ void main() {
     await app.tapText('EX006_루트패스_용융풀_02.mp4');
     expect(find.text('아직 받지 않은 파일입니다'), findsOneWidget);
   });
-
-  appTest('느린 통신에서만 음성만 녹음을 권한다', (app) async {
-    await app.start();
-    await app.open(AppStep.studio);
-    expect(find.text('음성만 녹음하면 더 빨리 전송됩니다.'), findsNothing);
-    await app.simulate(SimulatedCase.slow);
-    expect(find.text('음성만 녹음하면 더 빨리 전송됩니다.'), findsOneWidget);
-  });
 }

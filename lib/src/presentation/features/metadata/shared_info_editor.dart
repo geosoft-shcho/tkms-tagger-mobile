@@ -64,8 +64,7 @@ class SharedInfoEditor extends StatelessWidget {
               text: '누가 답변하나요? ',
               style: context.typography.bodyStrong,
               children: [
-                TextSpan(text: '필수  ', style: context.labelStyle.copyWith(color: context.palette.primary)),
-                TextSpan(text: '여러 명이면 모두 고르세요', style: context.typography.caption),
+                TextSpan(text: '필수', style: context.labelStyle.copyWith(color: context.palette.primary)),
               ],
             ),
           ),
@@ -82,12 +81,6 @@ class SharedInfoEditor extends StatelessWidget {
             ],
           ),
           IntervieweeInput(onAdd: viewModel.didAddInterviewee),
-          if (interviewees.length > 1)
-            Text(
-              '답변자 ${interviewees.length}명 · ${interviewees.join(', ')}. '
-              '녹화는 질문마다 한 사람씩 하고, 다른 답변자는 같은 질문에 이어서 녹화합니다.',
-              style: context.typography.caption,
-            ),
         ],
       );
 
@@ -141,7 +134,6 @@ class SharedInfoEditor extends StatelessWidget {
         normalize: (text) => _splitTags(text).join(' '),
         onChanged: (text) => viewModel.didEditInfo((i) => i.copyWith(tags: _splitTags(text))),
       ),
-      Text('준비 일시와 인터뷰 일시는 자동 기록됩니다.', style: context.typography.caption),
     ];
   }
 

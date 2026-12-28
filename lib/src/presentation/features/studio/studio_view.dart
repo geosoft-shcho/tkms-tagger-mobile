@@ -142,10 +142,6 @@ class StudioView extends StatelessWidget {
         children: [
           Text(viewModel.question, maxLines: 2, overflow: TextOverflow.ellipsis),
           FileTools(viewModel),
-          Text(
-            context.isPhone ? '녹화는 세로로 돌리면 시작할 수 있습니다.' : '녹화하려면 전체 화면을 끝내세요.',
-            style: context.typography.caption,
-          ),
         ],
       );
 
@@ -406,8 +402,6 @@ class _ModeGroup extends StatelessWidget {
               ),
             ],
           ),
-        if (viewModel.shouldSuggestAudio)
-          Text('음성만 녹음하면 더 빨리 전송됩니다.', style: context.typography.caption),
       ],
     );
   }

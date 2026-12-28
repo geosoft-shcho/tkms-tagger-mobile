@@ -5,7 +5,6 @@ import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../domain/entities/annotation.dart';
 import '../../../domain/entities/interview.dart';
-import '../../../domain/entities/net_condition.dart';
 import '../../../domain/entities/record_phase.dart';
 import '../../../domain/entities/roi.dart';
 import '../../../domain/entities/simulated_case.dart';
@@ -181,9 +180,6 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   double get rate => _rate;
 
   int get pipCorner => _pipCorner;
-
-  bool get shouldSuggestAudio =>
-      _networkUseCases.condition == NetCondition.slow && _mode == RecordMode.videoAudio;
 
   String get savedNotice =>
       NetConditionTexts.savedNoticeOf(_networkUseCases.condition, _transferUseCases.pendingCount);

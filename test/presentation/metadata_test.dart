@@ -68,7 +68,6 @@ void main() {
     await app.settle();
     await app.tapText('추가');
     expect(app.interviewUseCases.openInterview!.info.interviewees, ['정명장', '김명장', '한명장']);
-    expect(find.textContaining('답변자 3명 · 정명장, 김명장, 한명장'), findsOneWidget);
     await app.tapText('김명장');
     expect(app.interviewUseCases.openInterview!.info.interviewees, ['정명장', '한명장']);
   });

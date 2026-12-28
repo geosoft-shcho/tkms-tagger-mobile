@@ -50,22 +50,16 @@ class FileSwitcher extends StatelessWidget {
         label: '파일 전환, 파일 ${index + 1}/$count. 좌우로 미는 대신 이전 파일, 다음 파일 버튼을 써도 됩니다',
         child: SwipeArea(
           onStep: onStep,
-          child: Column(
-            spacing: AppSizes.GAP_XS,
-            children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSizes.GAP_S,
-                  children: [
-                    _buildStepButton(FluentIcons.chevron_left, '이전 파일', index > 0 ? -1 : null),
-                    Expanded(child: _buildListButton(context)),
-                    _buildStepButton(FluentIcons.chevron_right, '다음 파일', index < count - 1 ? 1 : null),
-                  ],
-                ),
-              ),
-              ExcludeSemantics(child: Text('← 밀어서 파일 넘기기 →', style: context.typography.caption)),
-            ],
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSizes.GAP_S,
+              children: [
+                _buildStepButton(FluentIcons.chevron_left, '이전 파일', index > 0 ? -1 : null),
+                Expanded(child: _buildListButton(context)),
+                _buildStepButton(FluentIcons.chevron_right, '다음 파일', index < count - 1 ? 1 : null),
+              ],
+            ),
           ),
         ),
       );
