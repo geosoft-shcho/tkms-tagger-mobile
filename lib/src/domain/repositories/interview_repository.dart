@@ -1,3 +1,4 @@
+import '../entities/annotation.dart';
 import '../entities/interview.dart';
 import '../entities/source_file.dart';
 
@@ -33,6 +34,9 @@ abstract class InterviewRepository {
     required String annotationId,
     required String temporaryPath,
   });
+
+  /// 답변 파일을 앱 밖에 사본으로 둔다. 영상은 갤러리, 음성은 파일 앱. 실패하면 false
+  Future<bool> saveAnswerCopy(String sessionId, String mediaFileName, RecordMode mode);
 
   Future<void> deleteSources(Interview interview);
 

@@ -57,6 +57,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   /// 거부한 뒤에는 `녹화 시작`을 누를 때만 권한을 다시 묻는다.
   bool _isDenied = false;
   bool _isInterrupted = false;
+  bool _isCopyFailed = false;
 
   /// 멈출 때 원본이 재생 중이었으면 이어서 녹화할 때 다시 재생한다.
   bool _shouldResumeSource = false;
@@ -149,6 +150,8 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   bool get isDone => _phase == RecordPhase.done;
 
   bool get isInterrupted => _isInterrupted;
+
+  bool get isCopyFailed => _isCopyFailed;
 
   RecordMode get mode => _mode;
 
@@ -384,6 +387,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
     if (isDone) {
       _phase = RecordPhase.idle;
       _isInterrupted = false;
+      _isCopyFailed = false;
       _seek(_range?.startMs ?? 0);
     }
     notifyListeners();
@@ -609,6 +613,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
         replacedAnnotationId: _redoAnnotationId,
       ));
       _savedAnnotationId = annotation.id;
+      _isCopyFailed = !await _interviewUseCases.saveAnswerCopy(annotation);
     } on Exception {
       _setPhase(RecordPhase.error);
       return RecordFailure.startFailed;

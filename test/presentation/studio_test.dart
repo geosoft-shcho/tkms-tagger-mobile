@@ -36,6 +36,22 @@ void main() {
     expect(app.interviewUseCases.currentFile!.name, '탱크용접_시공도면.pdf');
   });
 
+  appTest('답변을 저장하면 앱 밖에도 사본을 둔다', (app) async {
+    await openStudio(app);
+    await app.record();
+    final answer = app.interviewUseCases.openInterview!.annotations.single;
+    expect(app.interviews.answerCopyNames, [answer.mediaFileName]);
+    expect(find.textContaining('사본을 저장하지 못했습니다'), findsNothing);
+  });
+
+  appTest('사본을 저장하지 못해도 답변은 저장하고 안내한다', (app) async {
+    await openStudio(app);
+    app.interviews.isAnswerCopyFailing = true;
+    await app.record();
+    expect(app.interviewUseCases.openInterview!.annotations, hasLength(1));
+    expect(find.text('기기에 사본을 저장하지 못했습니다. 답변은 앱에 보관했습니다.'), findsOneWidget);
+  });
+
   appTest('뒤 카메라로 열고, 녹화 전에만 앞 카메라로 바꿀 수 있다', (app) async {
     await openStudio(app);
     expect(FakeRecorder.lastFacing, CameraFacing.back);

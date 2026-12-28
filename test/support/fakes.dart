@@ -47,6 +47,8 @@ class FakeAuthRepository implements AuthRepository {
 class FakeInterviewRepository implements InterviewRepository {
   final Map<String, Interview> _interviewsById = {};
   int answerCount = 0;
+  bool isAnswerCopyFailing = false;
+  final List<String> answerCopyNames = [];
 
   FakeInterviewRepository({List<Interview>? interviews}) {
     for (final interview in interviews ?? SampleData.create(DateTime(2026, 12, 24, 14))) {
@@ -80,6 +82,13 @@ class FakeInterviewRepository implements InterviewRepository {
     required String temporaryPath,
   }) async =>
       'resp_${annotationId}_${++answerCount}.${temporaryPath.split('.').last}';
+
+  @override
+  Future<bool> saveAnswerCopy(String sessionId, String mediaFileName, RecordMode mode) async {
+    if (isAnswerCopyFailing) return false;
+    answerCopyNames.add(mediaFileName);
+    return true;
+  }
 
   @override
   Future<void> deleteSources(Interview interview) async {}

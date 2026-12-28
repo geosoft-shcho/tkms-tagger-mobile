@@ -413,6 +413,10 @@ class InterviewUseCases with Observable {
     return annotation;
   }
 
+  /// 답변을 앱 밖에도 사본으로 둔다. 실패하면 false
+  Future<bool> saveAnswerCopy(Annotation annotation) =>
+      _repository.saveAnswerCopy(_openId!, annotation.mediaFileName, annotation.mode);
+
   Future<void> deleteAnswer(String annotationId) async {
     final interview = openInterview!;
     final file = interview.files.firstWhere((f) => f.annotations.any((a) => a.id == annotationId));

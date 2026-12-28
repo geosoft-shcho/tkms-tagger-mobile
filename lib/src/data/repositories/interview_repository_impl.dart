@@ -1,7 +1,13 @@
 import 'dart:io';
 
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 
+import '../../domain/entities/annotation.dart';
 import '../../domain/entities/interview.dart';
 import '../../domain/entities/source_file.dart';
 import '../../domain/repositories/interview_repository.dart';
@@ -107,6 +113,36 @@ class InterviewRepositoryImpl implements InterviewRepository {
       await File(temporaryPath).delete();
     }
     return fileName;
+  }
+
+  @override
+  Future<bool> saveAnswerCopy(String sessionId, String mediaFileName, RecordMode mode) async {
+    if (kIsWeb) return true;
+    final path = answerPath(sessionId, mediaFileName);
+    try {
+      if (mode == RecordMode.videoAudio) {
+        await Gal.putVideo(path);
+        return true;
+      }
+      final name = '답변음성_${DateFormat('yyyyMMdd_HHmmss').format(_now())}';
+      final extension = mediaFileName.split('.').last;
+      if (Platform.isIOS) {
+        final documents = await getApplicationDocumentsDirectory();
+        await File(path).copy('${documents.path}/$name.$extension');
+      } else {
+        await FileSaver.instance.saveToDownloads(
+          name: name,
+          filePath: path,
+          fileExtension: extension,
+          mimeType: MimeType.custom,
+          customMimeType: 'audio/wav',
+          subfolder: 'TKMS Tagger',
+        );
+      }
+      return true;
+    } on Exception {
+      return false;
+    }
   }
 
   @override

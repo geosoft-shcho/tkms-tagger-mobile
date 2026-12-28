@@ -467,6 +467,8 @@ class _StudioFooter extends StatelessWidget {
           viewModel.isInterrupted ? '녹화가 중단됐습니다. 저장된 부분을 확인하세요.' : '$prefix답변을 저장했습니다.',
           style: context.typography.bodyStrong,
         ),
+        if (viewModel.isCopyFailed)
+          Text('기기에 사본을 저장하지 못했습니다. 답변은 앱에 보관했습니다.', style: context.typography.caption),
         if (savedNotice.isNotEmpty) Text(savedNotice, style: context.typography.caption),
         IntrinsicHeight(
           child: Row(
