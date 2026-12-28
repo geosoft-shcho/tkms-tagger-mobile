@@ -58,6 +58,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   bool _isDenied = false;
   bool _isInterrupted = false;
   bool _isCopyFailed = false;
+  bool _isZoomed = false;
 
   /// 멈출 때 원본이 재생 중이었으면 이어서 녹화할 때 다시 재생한다.
   bool _shouldResumeSource = false;
@@ -171,6 +172,8 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
 
   bool get isDrawing => _panel == StudioPanel.roi;
 
+  bool get isZoomed => _isZoomed;
+
   RoiShape get tool => _tool;
 
   bool get isLooping => _isLooping;
@@ -264,6 +267,7 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
     _questionIndex = index;
     _phase = RecordPhase.idle;
     _isInterrupted = false;
+    _isZoomed = false;
     _redoAnnotationId = null;
     _isRedoFromReplay = false;
     _interviewee = null;
@@ -325,6 +329,11 @@ class StudioViewModel extends StepViewModel with WidgetsBindingObserver {
   }
 
   // 파일과 질문 이동
+
+  void didChangeZoom(bool isZoomed) {
+    _isZoomed = isZoomed;
+    notifyListeners();
+  }
 
   void didStepFile(int offset) {
     final index = fileIndex + offset;

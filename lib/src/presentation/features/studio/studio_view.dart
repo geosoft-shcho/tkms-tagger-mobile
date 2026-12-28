@@ -16,6 +16,7 @@ import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/media_frame.dart';
 import '../../core/widgets/orientation_guard.dart';
 import '../../core/widgets/screen_frame.dart';
+import '../../core/widgets/swipe_area.dart';
 import '../../core/widgets/tool_group.dart';
 import '../../core/widgets/waveform_view.dart';
 import '../../navigation/app_coordinator.dart';
@@ -62,7 +63,11 @@ class StudioView extends StatelessWidget {
             onStep: viewModel.didStepFile,
             onOpenList: () => _handleOpenList(context, viewModel),
           ),
-        _buildFrame(context, viewModel, onEnterFullscreen: onEnterFullscreen),
+        SwipeArea(
+          isEnabled: viewModel.fileCount > 1 && !viewModel.isRecording && !viewModel.isDrawing && !viewModel.isZoomed,
+          onStep: viewModel.didStepFile,
+          child: _buildFrame(context, viewModel, onEnterFullscreen: onEnterFullscreen),
+        ),
         FileTools(viewModel),
         if (viewModel.isRecording && viewModel.mode == RecordMode.audio)
           ClipRRect(
@@ -117,6 +122,7 @@ class StudioView extends StatelessWidget {
       slot: viewModel.slot,
       page: viewModel.page,
       onPageCount: viewModel.didLoadPageCount,
+      onZoomChanged: viewModel.didChangeZoom,
       rois: viewModel.rois,
       drawingTool: viewModel.isDrawing ? viewModel.tool : null,
       onDrawn: viewModel.didDrawRoi,

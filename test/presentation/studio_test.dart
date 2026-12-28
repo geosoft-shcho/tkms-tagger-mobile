@@ -219,6 +219,27 @@ void main() {
     expect(studioOf(app).rois, isEmpty);
   });
 
+  appTest('원본을 밀면 인터뷰 준비처럼 다음 파일로 넘기고, 부위 표시나 녹화 중에는 넘기지 않는다', (app) async {
+    await openStudio(app);
+    final files = app.interviewUseCases.openInterview!.files;
+    Future<void> swipe() async {
+      await app.tester.dragFrom(app.tester.getCenter(find.byType(MediaFrame)), const Offset(-150, 0));
+      await app.settle();
+    }
+
+    await app.tapNamed('부위 표시');
+    await swipe();
+    expect(app.interviewUseCases.currentFile!.id, files[0].id);
+    await app.tapNamed('부위 표시');
+    await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    await swipe();
+    expect(app.interviewUseCases.currentFile!.id, files[0].id);
+    await app.tapText('녹화 끝내기');
+    await swipe();
+    expect(app.interviewUseCases.currentFile!.id, files[1].id);
+  });
+
   appTest('가로 전체 화면을 오가도 위치, 재생, 구간, 부위가 그대로이고 재생기를 새로 만들지 않는다', (app) async {
     await app.start();
     await app.open(AppStep.studio);
