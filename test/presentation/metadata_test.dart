@@ -23,6 +23,27 @@ void main() {
     expect(FakePlayer.openPlayers, isEmpty);
   });
 
+  appTest('화면을 내린 채 파일을 넘겨도 보던 자리가 그대로다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    ScrollPosition position() => Scrollable.of(app.tester.element(find.byType(MediaFrame))).position;
+    await app.tester.ensureVisible(find.byType(FileSwitcher));
+    await app.settle();
+    for (final name in ['다음 파일', '다음 파일', '이전 파일']) {
+      final offset = position().pixels;
+      expect(offset, greaterThan(0));
+      await app.tester.tap(app.named(name).hitTestable());
+      await app.settle();
+      expect(position().pixels, offset, reason: name);
+    }
+    expect(currentName(app), '탱크용접_시공도면.pdf');
+    final offset = position().pixels;
+    await app.tester.drag(find.byType(MediaFrame), const Offset(-100, 0));
+    await app.settle();
+    expect(currentName(app), '탱크용접_비드사진.jpg');
+    expect(position().pixels, offset, reason: '밀어서 넘기기');
+  });
+
   appTest('재생 중 앱이 가려지면 미리보기를 멈춘다', (app) async {
     await app.start();
     await app.open(AppStep.metadata);

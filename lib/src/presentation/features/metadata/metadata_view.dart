@@ -24,31 +24,8 @@ import 'metadata_view_model.dart';
 import 'question_editor.dart';
 
 /// S02. 인터뷰 준비. 한 번에 파일 하나를 미리보며 질문을 준비한다.
-class MetadataView extends StatefulWidget {
+class MetadataView extends StatelessWidget {
   const MetadataView({super.key});
-
-  @override
-  State<MetadataView> createState() => _MetadataViewState();
-}
-
-class _MetadataViewState extends State<MetadataView> {
-  final ScrollController _scrollController = ScrollController();
-  String? _shownFileId;
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  /// 파일을 넘기면 맨 위의 미리보기부터 보이게 한다.
-  void _scrollToTopOnFileChange(String fileId) {
-    if (_shownFileId == fileId) return;
-    _shownFileId = fileId;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) _scrollController.jumpTo(0);
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +33,6 @@ class _MetadataViewState extends State<MetadataView> {
     if (viewModel.interview == null) {
       return const ScreenFrame(step: AppStep.metadata, body: SizedBox.shrink());
     }
-    _scrollToTopOnFileChange(viewModel.file.id);
     return OrientationGuard(
       isActive: viewModel.isActive,
       canRotate: viewModel.file.type == MediaType.video,
@@ -79,7 +55,8 @@ class _MetadataViewState extends State<MetadataView> {
           children: children,
         );
     return SingleChildScrollView(
-      controller: _scrollController,
+      // 파일을 넘겨도 보던 자리를 지키고, 다른 인터뷰를 열면 맨 위부터 보여준다.
+      key: PageStorageKey(viewModel.interview!.id),
       padding: const EdgeInsets.all(AppSizes.SCREEN_PADDING),
       child: MediaQuery.sizeOf(context).width < AppSizes.MEDIUM_WIDTH
           ? column([...source, ...editors])
