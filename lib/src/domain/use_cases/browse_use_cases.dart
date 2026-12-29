@@ -1,5 +1,6 @@
 import '../entities/interview.dart';
 import '../entities/interview_filter.dart';
+import '../entities/source_file.dart';
 
 /// 인터뷰 목록 조회. 조건은 모두 [InterviewFilter] 하나로 받는다.
 class BrowseUseCases {
@@ -20,7 +21,7 @@ class BrowseUseCases {
       });
   }
 
-  /// [field]에서 고를 수 있는 값. 날짜는 최근 순, 나머지는 많이 쓴 순이고 미지정은 끝에 둔다.
+  /// [field]에서 고를 수 있는 값. 날짜는 최근 순, CARO는 늘 네 글자 모두, 나머지는 많이 쓴 순이고 미지정은 끝에 둔다.
   List<String> optionsOf(List<Interview> interviews, FilterField field, {required DateTime now}) {
     final countsByValue = <String, int>{};
     for (final interview in find(interviews, const InterviewFilter(), now: now)) {
@@ -30,6 +31,12 @@ class BrowseUseCases {
     }
     final options = countsByValue.keys.toList();
     if (field == FilterField.date) return options;
+    if (field == FilterField.caro) {
+      return [
+        for (final code in CaroCode.values) code.title,
+        if (options.contains(InterviewFilter.UNASSIGNED)) InterviewFilter.UNASSIGNED,
+      ];
+    }
     final orders = {for (final (index, option) in options.indexed) option: index};
     return options
       ..sort((a, b) {
@@ -52,8 +59,22 @@ class BrowseUseCases {
       FilterField.date => _periodsOf(interview.date, now),
       FilterField.subject => [info.subject],
       FilterField.job => [info.job],
+      FilterField.caro => _caroTitlesOf(interview),
     };
     return values.isEmpty ? const {InterviewFilter.UNASSIGNED} : values.toSet();
+  }
+
+  /// 질문 하나라도 고른 CARO 글자. 순서는 따지지 않는다.
+  List<String> _caroTitlesOf(Interview interview) {
+    final orders = [
+      for (final question in interview.draftQuestions) question.caroOrder,
+      for (final file in interview.files)
+        for (final question in file.questions) question.caroOrder,
+    ];
+    return [
+      for (final code in CaroCode.values)
+        if (orders.any((order) => order.contains(code.letter))) code.title,
+    ];
   }
 
   /// 날짜가 드는 기간. 오늘은 이번 주(월요일부터)와 이번 달에도 든다.

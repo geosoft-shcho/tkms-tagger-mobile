@@ -5,7 +5,8 @@ enum FilterField {
   interviewer('질문자'),
   date('날짜'),
   subject('주제'),
-  job('작업');
+  job('작업'),
+  caro('CARO 인과 범위');
 
   final String label;
 

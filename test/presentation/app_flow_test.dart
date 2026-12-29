@@ -491,4 +491,19 @@ void main() {
     expect(find.text('파일 없음'), findsNothing);
     expect(find.text('인터뷰를 삭제했습니다'), findsOneWidget);
   });
+
+  appTest('필터에서 CARO로 인터뷰를 찾고, 걸린 조건을 누르면 빠진다', (app) async {
+    await app.start();
+    await app.interviewUseCases.createEmptyInterview();
+    await app.interviewUseCases.addQuestion('왜 그렇게 하셨나요?', caroOrder: 'RO');
+    final title = app.interviewUseCases.openInterview!.displayName;
+    await app.settle();
+    await app.tapNamed('보기 조건');
+    await app.tapText('R 근거');
+    await app.tapText('1개 보기');
+    expect(find.text('인터뷰 1개'), findsOneWidget);
+    expect(find.text(title), findsWidgets);
+    await app.tapText('R 근거');
+    expect(find.text('인터뷰 1개'), findsNothing);
+  });
 }

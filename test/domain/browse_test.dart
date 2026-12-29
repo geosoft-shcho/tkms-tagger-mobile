@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/data/datasources/local/sample_data.dart';
 import 'package:tkms_tagger/src/domain/entities/interview_filter.dart';
+import 'package:tkms_tagger/src/domain/entities/source_file.dart';
 import 'package:tkms_tagger/src/domain/use_cases/browse_use_cases.dart';
 
 void main() {
@@ -74,5 +75,23 @@ void main() {
     final empty = interviews.first.copyWith(files: const []);
     const filter = InterviewFilter(valuesByField: {FilterField.type: {InterviewFilter.UNASSIGNED}});
     expect(browse.find([...interviews.skip(1), empty], filter, now: now).single.id, empty.id);
+  });
+
+  test('CARO는 질문 하나라도 그 글자가 있으면 순서와 관계없이 찾는다', () {
+    final file = interviews.first.files.first;
+    final asked = interviews.first.copyWith(files: [
+      file.copyWith(questions: const [ExpectedQuestion('가', caroOrder: 'RC'), ExpectedQuestion('나')]),
+    ]);
+    final drafted = interviews[1].copyWith(files: const [], draftQuestions: const [ExpectedQuestion('다', caroOrder: 'O')]);
+    final all = [asked, drafted, interviews[2]];
+    List<String> idsOf(Set<String> values) => [
+          for (final interview in browse.find(all, InterviewFilter(valuesByField: {FilterField.caro: values}), now: now))
+            interview.id,
+        ];
+    expect(idsOf({'C 조건'}), [asked.id]);
+    expect(idsOf({'A 조치'}), isEmpty);
+    expect(idsOf({'C 조건', 'O 결과'}), unorderedEquals([asked.id, drafted.id]));
+    expect(idsOf({InterviewFilter.UNASSIGNED}), [interviews[2].id]);
+    expect(browse.optionsOf(all, FilterField.caro, now: now), ['C 조건', 'A 조치', 'R 근거', 'O 결과', '']);
   });
 }
