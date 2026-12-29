@@ -12,7 +12,7 @@ import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/surface_card.dart';
 import 'metadata_view_model.dart';
 
-enum _QuestionChoice { moveUp, askInAllFiles, remove }
+enum _QuestionChoice { askInAllFiles, remove }
 
 /// 지금 파일의 예상 질문. 파일이 없으면 첫 파일에 물을 질문이다. 누른 질문만 펼쳐서 고친다.
 class QuestionEditor extends StatelessWidget {
@@ -36,18 +36,7 @@ class QuestionEditor extends StatelessWidget {
             ),
           ),
           if (questions.isEmpty) Text('질문 없이 시작하면 자유롭게 설명을 듣습니다', style: context.typography.caption),
-          for (final (index, question) in questions.indexed) ...[
-            if (index > 0) Container(height: AppSizes.BORDER, color: context.palette.line),
-            if (index == viewModel.editingIndex)
-              _buildEditing(context, index, question)
-            else
-              RowButton(
-                title: '${index + 1}. ${question.text.isEmpty ? '질문을 입력하세요' : question.text}',
-                detail: _detailOf(question),
-                icon: FluentIcons.edit,
-                onPressed: () => viewModel.didTapQuestion(index),
-              ),
-          ],
+          if (questions.isNotEmpty) _buildQuestions(context, questions),
           MenuButton(icon: FluentIcons.add, label: '질문 추가', onPressed: () => _handleAdd(context)),
         ],
       ),
@@ -62,6 +51,48 @@ class QuestionEditor extends StatelessWidget {
     ];
     return details.isEmpty ? null : details.join(' · ');
   }
+
+  Widget _buildQuestions(BuildContext context, List<ExpectedQuestion> questions) => _QuestionList(
+        count: questions.length,
+        onMoved: viewModel.didMoveQuestion,
+        itemBuilder: (context, index) => Container(
+          key: ValueKey(index),
+          decoration: BoxDecoration(
+            border: index == 0 ? null : Border(top: BorderSide(color: context.palette.line)),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: AppSizes.GAP_XS),
+          child: index == viewModel.editingIndex
+              ? _EditingFrame(title: '질문 ${index + 1} 편집 중', child: _buildEditing(context, index, questions[index]))
+              : _buildRow(index, questions[index], canMove: questions.length > 1),
+        ),
+      );
+
+  Widget _buildRow(int index, ExpectedQuestion question, {required bool canMove}) => Row(
+        children: [
+          if (canMove)
+            ReorderableDragStartListener(
+              index: index,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Semantics(
+                  label: '질문 ${index + 1} 끌어서 옮기기',
+                  child: const SizedBox.square(
+                    dimension: AppSizes.TOUCH,
+                    child: Icon(FluentIcons.hands_free, size: AppSizes.ICON_S),
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: RowButton(
+              title: '${index + 1}. ${question.text.isEmpty ? '질문을 입력하세요' : question.text}',
+              detail: _detailOf(question),
+              icon: FluentIcons.edit,
+              onPressed: () => viewModel.didTapQuestion(index),
+            ),
+          ),
+        ],
+      );
 
   Widget _buildEditing(BuildContext context, int index, ExpectedQuestion question) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -120,14 +151,146 @@ class QuestionEditor extends StatelessWidget {
       ),
     );
     switch (choice) {
-      case _QuestionChoice.moveUp:
-        await viewModel.didTapMoveQuestionUp(index);
       case _QuestionChoice.askInAllFiles:
         await viewModel.didTapAskInAllFiles(index);
       case _QuestionChoice.remove:
         await viewModel.didTapRemoveQuestion(index);
       case null:
     }
+  }
+}
+
+/// 손잡이를 끌어 순서를 바꾸는 목록. 화면 끝으로 끌면 이 목록을 담은 화면이 따라 움직인다.
+class _QuestionList extends StatefulWidget {
+  final int count;
+  final ReorderCallback onMoved;
+  final IndexedWidgetBuilder itemBuilder;
+
+  const _QuestionList({required this.count, required this.onMoved, required this.itemBuilder});
+
+  @override
+  State<_QuestionList> createState() => _QuestionListState();
+}
+
+class _QuestionListState extends State<_QuestionList> {
+  static const double _SCROLL_SPEED = 50;
+
+  /// 화면의 스크롤 위치와 저장 자리가 겹치지 않게 위치를 기억하지 않는다.
+  final _controller = ScrollController(keepScrollOffset: false);
+
+  /// 끄는 동안에만 있다.
+  EdgeDraggingAutoScroller? _pageScroller;
+
+  @override
+  void dispose() {
+    _pageScroller?.stopAutoScroll();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleDragEnd() {
+    _pageScroller?.stopAutoScroll();
+    _pageScroller = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerMove: (event) => _pageScroller?.startAutoScrollIfNecessary(
+          Rect.fromCenter(center: event.position, width: AppSizes.TOUCH, height: AppSizes.TOUCH),
+        ),
+        onPointerUp: (_) => _handleDragEnd(),
+        onPointerCancel: (_) => _handleDragEnd(),
+        child: ReorderableList(
+          controller: _controller,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: widget.count,
+          itemBuilder: widget.itemBuilder,
+          onReorderStart: (_) => _pageScroller = EdgeDraggingAutoScroller(
+            Scrollable.of(this.context),
+            velocityScalar: _SCROLL_SPEED,
+          ),
+          onReorderItem: widget.onMoved,
+          proxyDecorator: (child, _, _) => _buildDragged(context, child),
+        ),
+      );
+
+  /// 끄는 동안 손을 따라다니는 줄
+  Widget _buildDragged(BuildContext context, Widget child) => MouseRegion(
+        cursor: SystemMouseCursors.grabbing,
+        child: AbsorbPointer(
+          child: Container(
+            decoration: BoxDecoration(
+              color: context.palette.surface,
+              borderRadius: BorderRadius.circular(AppSizes.RADIUS_M),
+            ),
+            foregroundDecoration: BoxDecoration(
+              border: Border.all(color: context.palette.primary, width: AppSizes.BORDER_STRONG),
+              borderRadius: BorderRadius.circular(AppSizes.RADIUS_M),
+            ),
+            child: child,
+          ),
+        ),
+      );
+}
+
+/// 고치는 질문을 다른 질문과 구분하는 테두리와 제목. 열리면 화면 안으로 들어온다.
+class _EditingFrame extends StatefulWidget {
+  final String title;
+  final Widget child;
+
+  const _EditingFrame({required this.title, required this.child});
+
+  @override
+  State<_EditingFrame> createState() => _EditingFrameState();
+}
+
+class _EditingFrameState extends State<_EditingFrame> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // 화면보다 길면 제목이 보이는 쪽을 따른다.
+      Scrollable.ensureVisible(context, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      Scrollable.ensureVisible(context, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: AppSizes.GAP_XS),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppSizes.RADIUS_M)),
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color: palette.primary, width: AppSizes.BORDER_STRONG),
+        borderRadius: BorderRadius.circular(AppSizes.RADIUS_M),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: palette.primary,
+            padding: const EdgeInsets.symmetric(horizontal: AppSizes.GAP_M, vertical: AppSizes.GAP_S),
+            child: Row(
+              spacing: AppSizes.GAP_S,
+              children: [
+                Icon(FluentIcons.edit, size: AppSizes.ICON_XS, color: palette.onPrimary),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(widget.title, style: context.typography.bodyStrong!.copyWith(color: palette.onPrimary)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(padding: const EdgeInsets.all(AppSizes.GAP_M), child: widget.child),
+        ],
+      ),
+    );
   }
 }
 
@@ -148,11 +311,6 @@ class _QuestionMenuDialog extends StatelessWidget {
     return AppDialog(
       title: '질문 $order',
       children: [
-        MenuButton(
-          icon: FluentIcons.up,
-          label: '위로 옮기기',
-          onPressed: order == 1 ? null : () => close(_QuestionChoice.moveUp),
-        ),
         if (hasMultipleFiles)
           MenuButton(
             icon: FluentIcons.copy,

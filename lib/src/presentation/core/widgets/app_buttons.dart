@@ -302,9 +302,17 @@ class RowButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: context.typography.bodyStrong!.copyWith(color: foreground)),
+                    Text(
+                      title,
+                      textAlign: TextAlign.start,
+                      style: context.typography.bodyStrong!.copyWith(color: foreground),
+                    ),
                     if (detail != null)
-                      Text(detail!, style: context.typography.caption!.copyWith(color: detailColor)),
+                      Text(
+                        detail!,
+                        textAlign: TextAlign.start,
+                        style: context.typography.caption!.copyWith(color: detailColor),
+                      ),
                   ],
                 ),
               ),

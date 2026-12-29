@@ -250,4 +250,86 @@ void main() {
     await app.interviewUseCases.askInAllFiles(1);
     expect(app.interviewUseCases.openInterview!.files.map((f) => f.questions.last.caroOrder), everyElement('RAO'));
   });
+
+  appTest('손잡이를 끌어 질문 순서를 바꾸고, 편집 중인 질문은 번호가 바뀌어도 따라간다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    List<String> texts() => [for (final q in app.interviewUseCases.currentFile!.questions) q.text];
+    Finder handle(int number) =>
+        find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '질문 $number 끌어서 옮기기');
+    Future<void> drag(int from, int to) async {
+      await app.tester.ensureVisible(handle(from));
+      await app.settle();
+      final start = app.tester.getCenter(handle(from)), end = app.tester.getCenter(handle(to));
+      await app.tester.timedDragFrom(start, (end - start) * 1.2, const Duration(milliseconds: 500));
+      await app.settle();
+    }
+
+    final first = texts().single;
+    expect(handle(1), findsNothing, reason: '질문이 하나면 옮길 곳이 없다');
+    await app.interviewUseCases.addQuestion('둘째', caroOrder: 'CA');
+    await app.interviewUseCases.addQuestion('셋째');
+    await app.settle();
+
+    await drag(1, 3);
+    expect(texts(), ['둘째', '셋째', first]);
+    expect(app.interviewUseCases.currentFile!.questions.first.caroOrder, 'CA');
+    await drag(3, 1);
+    expect(texts(), [first, '둘째', '셋째']);
+
+    await app.tapText('2. 둘째');
+    expect(find.text('질문 2 편집 중'), findsOneWidget);
+    expect(handle(2), findsNothing);
+    await drag(3, 1);
+    expect(texts(), ['셋째', first, '둘째']);
+    expect(find.text('질문 3 편집 중'), findsOneWidget);
+    expect(find.widgetWithText(TextBox, '둘째'), findsOneWidget);
+  });
+
+  appTest('편집을 열면 제목이 화면 안에 보인다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    for (final text in ['둘째', '셋째', '넷째']) {
+      await app.interviewUseCases.addQuestion(text);
+    }
+    await app.settle();
+    await app.tapText('2. 둘째');
+    await app.tapText('4. 넷째');
+    expect(find.textContaining('편집 중'), findsOneWidget);
+    expect(find.text('질문 4 편집 중').hitTestable(), findsOneWidget);
+  });
+
+  appTest('질문을 화면 끝으로 끌면 화면이 따라 움직여 보이지 않던 자리에도 놓는다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    for (var i = 2; i <= 12; i++) {
+      await app.interviewUseCases.addQuestion('질문$i');
+    }
+    await app.settle();
+    final handle = find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '질문 1 끌어서 옮기기');
+    await app.tester.ensureVisible(handle);
+    await app.settle();
+    final page = app.tester.state<ScrollableState>(
+      find.ancestor(of: find.text('질문 추가'), matching: find.byType(Scrollable)).first,
+    );
+    final startPixels = page.position.pixels;
+    final gesture = await app.tester.startGesture(app.tester.getCenter(handle));
+    await app.tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, 30));
+    final footer = app.tester.getTopLeft(find.text('인터뷰 시작')).dy;
+    final x = app.tester.getCenter(handle.first).dx;
+    for (var i = 0; i < 60; i++) {
+      await gesture.moveTo(Offset(x, footer - 60 - (i % 2)));
+      await app.tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(page.position.pixels, greaterThan(startPixels));
+    await gesture.up();
+    await app.settle();
+    final texts = [for (final q in app.interviewUseCases.currentFile!.questions) q.text];
+    expect(texts, hasLength(12));
+    expect(texts.first, '질문2');
+    final stopped = page.position.pixels;
+    await app.tester.pump(const Duration(seconds: 1));
+    expect(page.position.pixels, stopped, reason: '놓으면 멈춘다');
+  });
 }

@@ -199,9 +199,17 @@ class MetadataViewModel extends StepViewModel {
     return _interviewUseCases.removeQuestion(index);
   }
 
-  Future<void> didTapMoveQuestionUp(int index) {
-    _editingIndex = index - 1;
-    return _interviewUseCases.moveQuestionUp(index);
+  /// 고치던 질문은 번호가 바뀌어도 펼쳐 둔다.
+  Future<void> didMoveQuestion(int from, int to) {
+    final editing = _editingIndex;
+    if (editing == from) {
+      _editingIndex = to;
+    } else if (editing != null && from < editing && editing <= to) {
+      _editingIndex = editing - 1;
+    } else if (editing != null && to <= editing && editing < from) {
+      _editingIndex = editing + 1;
+    }
+    return _interviewUseCases.moveQuestion(from, to);
   }
 
   Future<void> didTapAskInAllFiles(int index) => _interviewUseCases.askInAllFiles(index);

@@ -382,8 +382,11 @@ class InterviewUseCases with Observable {
         undo: _Undo('질문을 삭제했습니다', [openInterview!], const [], _openId, currentFile?.id),
       );
 
-  Future<void> moveQuestionUp(int index) =>
-      _editQuestions((questions) => index < 1 ? questions : _movedUp(questions, index));
+  /// [from]번째 질문을 빼서 [to]번째 자리에 넣는다.
+  Future<void> moveQuestion(int from, int to) => _editQuestions((questions) {
+        final moved = [...questions];
+        return moved..insert(to, moved.removeAt(from));
+      });
 
   /// 같은 질문을 나머지 파일에도 추가한다. 위치는 파일마다 다르므로 비워 둔다.
   Future<void> askInAllFiles(int index) async {
