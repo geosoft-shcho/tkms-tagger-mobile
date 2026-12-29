@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TKMS Tagger 재설계 와이어프레임</title>
+<style>
+:root{color-scheme:light dark;--canvas:light-dark(#f4f6f9,#14171b);--bg:light-dark(#fff,#1c1f24);--ink:light-dark(#17202c,#e8eaed);--sub:light-dark(#556070,#a9b1bd);--line:light-dark(#dde2e9,#33383f);--line2:light-dark(#7c8797,#7a8494);--pri:light-dark(#2b5788,#a7b8d1);--onp:light-dark(#fff,#14171b);--pris:light-dark(#e3ecf6,#2b3646);--red:light-dark(#d3200f,#ff6a5a);--onr:light-dark(#fff,#14171b);--reds:light-dark(#fdeae7,#43231f);--ok:light-dark(#1e7a45,#7ccb95);--oks:light-dark(#e2f3e9,#1f3829);--warn:light-dark(#8a5a00,#e0a14a);--warns:light-dark(#fcf0d9,#3d2f1a);--fill:light-dark(#e9edf2,#2a2d32)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}h1,h2,h3,p,ul,ol{margin:0}h1,h2,h3{letter-spacing:-.02em}
+button{cursor:pointer;min-height:48px;padding:6px 14px;border:0;border-radius:12px;background:var(--fill)}button:disabled{color:var(--line2);cursor:default}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--bg);resize:none}
+small{font-size:14px;line-height:20px;color:var(--sub)}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+/* 문서 쪽 */
+.wrap{max-width:1240px;margin:auto;padding:28px 16px 64px}
+header h1{font-size:clamp(26px,4vw,34px);line-height:1.2}header p{color:var(--sub);margin:8px 0 20px;max-width:68ch}
+.tabs,.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.bar{margin-bottom:24px}
+.tabs button,.bar button{background:var(--bg);border:1px solid var(--line)}.tabs .on,.bar .on{background:var(--pri);color:var(--onp);border-color:var(--pri)}
+.bar label{display:flex;gap:8px;align-items:center;white-space:nowrap}.bar select{width:auto}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:40px;align-items:start}.stage.w{grid-template-columns:minmax(0,1fr)}
+.scroll{overflow-x:auto;padding:4px}
+.note{display:grid;gap:24px;max-width:760px}.note h2{font-size:24px;line-height:1.3}.note h3{font-size:16px;margin-bottom:8px}.note ul{padding-left:20px}.note li{margin-bottom:6px}
+.mv{display:grid;border-top:1px solid var(--line)}.mv>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 64px;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.mv span:first-child{color:var(--sub)}.mv button{background:none;color:var(--pri);font-weight:600;padding:0}
+.sec{margin-top:56px;display:grid;gap:16px}.sec h2{font-size:24px;line-height:1.3}.sec>p{max-width:68ch;color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--sub)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td button{background:none;color:var(--pri);font-weight:600;padding:0;min-height:32px;white-space:nowrap}
+.tw{overflow-x:auto}
+.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:32px 28px}.all h3{font-size:16px;margin-bottom:8px}.all .dev{width:100%}
+/* 기기 */
+.dev{container-type:inline-size;width:375px;max-width:100%;height:812px;border:8px solid #14171b;border-radius:42px;overflow:hidden;position:relative;background:var(--canvas)}
+.dev.tab{width:1040px;max-width:none;height:736px;border-radius:28px;margin:auto}.dev.port{width:760px;max-width:none;height:1016px;border-radius:28px;margin:auto}.dev.land{width:812px;max-width:none;height:375px;margin:auto}
+.scr{height:100%;display:flex;flex-direction:column}
+.hd{display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:56px;background:var(--bg)}.hd h2{flex:1;font-size:18px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hd img{width:32px;height:32px;border-radius:8px;margin:0 6px 0 8px}
+.hd.rec{background:var(--red);color:var(--onr);padding:4px 16px;gap:10px;font-weight:700;font-variant-numeric:tabular-nums}.hd.rec.pz{background:var(--ink);color:var(--bg)}
+.stp{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-bottom:1px solid var(--line);padding:0 8px}.stp button{background:none;border-radius:0;border-bottom:3px solid transparent;color:var(--sub);font-size:15px;padding:4px 2px}.stp .on{color:var(--pri);font-weight:700;border-color:var(--pri)}.stp i{font-style:normal;font-size:13px;background:var(--pris);color:var(--pri);border-radius:8px;padding:1px 7px;margin-left:4px}
+.net{display:block;width:calc(100% - 32px);margin:8px 16px 0;text-align:left;background:var(--warns);color:var(--warn);font-weight:700;line-height:1.35;flex:none}.net small{display:block;color:var(--ink);font-weight:400}.net.bad{background:var(--reds);color:var(--red)}.net.good{background:var(--oks);color:var(--ok)}
+.body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}.body>*{flex:none}
+.foot{padding:12px 16px 16px;background:var(--bg);border-top:1px solid var(--line);display:grid;gap:8px}
+.go{width:100%;min-height:56px;background:var(--pri);color:var(--onp);font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}.go:disabled{background:var(--fill)}.go.r{background:var(--red);color:var(--onr)}
+.ib{width:48px;padding:0;display:inline-grid;place-items:center;flex:none}.ib.q{background:none}
+.tx{background:none;color:var(--pri);font-weight:600;padding:6px 4px}.tx.l{justify-self:start;align-self:start}
+.row{display:flex;gap:8px;align-items:center}.row>.x{flex:1}
+.wr{display:flex;flex-wrap:wrap;gap:8px}
+.ch{background:var(--bg);border:1px solid var(--line2);display:inline-flex;align-items:center;gap:6px}.ch.on{background:var(--pris);color:var(--pri);border:2px solid var(--pri);font-weight:700}
+.cd{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:10px}.cd.req{border:2px solid var(--pri)}
+.lb{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}.lb small{font-weight:400}.lb em{font-style:normal;font-size:13px;color:var(--pri)}
+.li{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;padding:8px 0;border-radius:0}.li>span:not(.ck){flex:1}.li b,.li small{display:block}.li b{line-height:1.4;font-weight:600}
+.lst>*+*{border-top:1px solid var(--line)}.lst{display:grid}
+.mi{display:flex;gap:12px;align-items:center;width:100%;text-align:left}.mi.d{color:var(--red)}
+/* 목록 */
+.cont{display:flex;align-items:center;gap:12px;text-align:left;background:var(--pris);color:var(--pri);width:100%;padding:12px 14px;border-radius:16px}.cont span{flex:1}.cont b{display:block;color:var(--ink);line-height:1.35}
+.gh{display:flex;align-items:center;gap:8px;width:100%;background:none;padding:4px;font-weight:700;color:var(--sub);font-size:15px}.gh span{flex:1;text-align:left}
+.cards{display:grid;gap:8px}.card{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:16px}.card.on{border:2px solid var(--pri)}.card .op{flex:1;background:none;display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border-radius:16px}.card b,.card small{display:block}.card b{line-height:1.35;font-weight:600}
+.th{position:relative;flex:none;width:48px;height:48px;border-radius:10px;background:var(--pris);color:var(--pri);display:grid;place-items:center}.th i{position:absolute;right:-5px;bottom:-5px;font:700 12px/20px inherit;font-size:12px;line-height:20px;min-width:20px;text-align:center;border-radius:10px;background:var(--pri);color:var(--onp);font-style:normal;font-weight:700}
+.bd{display:inline-flex;gap:4px;align-items:center;font-size:13px;line-height:18px;border-radius:8px;padding:3px 8px;background:var(--fill);color:var(--sub);margin-top:4px}.bd .ic{width:14px;height:14px}.bd.p{background:var(--pris);color:var(--pri)}.bd.g{background:var(--oks);color:var(--ok)}.bd.w{background:var(--warns);color:var(--warn)}.bd.b{background:var(--reds);color:var(--red)}
+.ck{flex:none;width:30px;height:30px;border:2px solid var(--line2);border-radius:8px;display:grid;place-items:center;font-weight:700}.ck.on{background:var(--pri);border-color:var(--pri);color:var(--onp)}
+.em{text-align:center;padding:56px 12px;display:grid;gap:10px;justify-items:center;color:var(--sub)}.em b{color:var(--ink)}
+/* 원본 */
+.view{position:relative;aspect-ratio:16/9;background:#14171b;border-radius:12px;overflow:hidden;container-type:size;display:grid;place-items:center;color:#111}
+.view.port{aspect-ratio:auto;height:230px}.fit>.view.port{flex:1 1 200px;min-height:200px;max-height:380px;height:auto}
+.media{position:relative;width:min(100cqw,100cqh*16/9);aspect-ratio:16/9;background:#dcdcdc;overflow:hidden}.media.port{width:min(100cqw,100cqh*9/16);aspect-ratio:9/16}.media>svg{position:absolute;inset:0;width:100%;height:100%}
+.view.draw{outline:3px solid var(--pri);cursor:crosshair;touch-action:none}
+.rr{position:absolute;border:3px solid #2b5788;outline:2px solid #fff;pointer-events:none}.rr.pin{width:22px;height:22px;margin:-11px;border-radius:50%;background:#2b578866}
+.fsb{position:absolute;right:6px;top:6px;z-index:1;background:#14171bcc;color:#fff}
+.pip{position:absolute;width:23%;max-width:110px;aspect-ratio:3/4;min-height:0;padding:0;background:#fff;border:2px solid #fff;border-radius:8px;overflow:hidden}.pip svg{width:100%;height:100%;display:block}.c0{right:6px;bottom:6px}.c1{left:6px;bottom:6px}.c2{left:6px;top:6px}
+.ab{white-space:nowrap}.ls .pick{padding:6px 8px;font-size:14px}
+.tag{position:absolute;left:8px;top:8px;background:#14171bcc;color:#fff;border-radius:8px;padding:1px 8px;font-size:13px}
+.pl{display:flex;align-items:center;gap:10px}.pl .now,.pl .pn{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl{position:relative;flex:1;height:48px;margin:0 8px;touch-action:none;cursor:pointer}.tl::before{content:"";position:absolute;left:0;right:0;top:20px;height:8px;background:var(--line);border-radius:4px}.tl i{position:absolute}.tl .rg{top:16px;height:16px;background:color-mix(in srgb,var(--pri) 35%,transparent)}.tl .pv{left:0;top:20px;height:8px;background:var(--pri);border-radius:4px}.tl .h{top:0;width:32px;height:48px;margin-left:-16px}.tl .h::after{content:"";position:absolute;left:11px;top:8px;width:10px;height:32px;border-radius:5px;background:var(--pri)}.tl .ph{top:4px;width:3px;height:40px;margin-left:-1px;background:var(--ink);pointer-events:none}
+.pr{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}.pr i{display:block;height:100%;background:var(--pri)}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two2>*{justify-content:center}
+.pick{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);font-size:15px;padding:6px 12px;width:100%;text-align:left}.pick span{flex:1;line-height:1.3}.pick.on{border:2px solid var(--pri);color:var(--pri)}
+.ask{font-size:23px;line-height:1.38;font-weight:700;letter-spacing:-.02em;padding:2px 0 6px}
+.dock{background:var(--bg);border:2px solid var(--pri);border-radius:16px;padding:12px;display:grid;gap:8px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dock button,.til button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;font-size:15px}.dock .on{background:var(--pris);color:var(--pri);box-shadow:inset 0 0 0 2px var(--pri);font-weight:700}
+.til button{flex-direction:column;min-height:88px;font-weight:600}
+.fc{background:var(--bg);border:1px solid var(--line2);line-height:1.3}.fc b,.fc small{display:block}[data-swipe],[data-qswipe]{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.ft{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.ft button{display:flex;gap:6px;align-items:center;flex:1 0 auto;justify-content:center;background:var(--fill);padding:6px 10px;font-size:15px}.ft .on{background:var(--pri);color:var(--onp);font-weight:700}.ft .ic{width:18px;height:18px}
+.wv{height:64px;border-radius:12px;background:var(--fill);color:var(--pri);display:grid;place-items:center}.wv svg{height:56px;max-width:100%}
+.an{background:#14171b;border-radius:12px;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden}.an svg{height:100%}.an.wv{background:var(--fill);aspect-ratio:auto;height:72px}
+.ac{background:var(--bg);border:1px solid var(--line);border-radius:16px;overflow:hidden}.ac.open{border:2px solid var(--pri)}.ac .li{padding:10px 14px;min-height:60px}.acb{padding:0 14px 14px;display:grid;gap:12px}
+.body.s,.body.s .col{gap:8px}.body.s{padding:12px 16px}.body.s .cd{gap:6px;padding:10px 12px}
+/* 시트 */
+.sheet{position:absolute;inset:0;background:#0009;display:flex;align-items:flex-end;z-index:3}.sheet>div{background:var(--bg);width:100%;max-height:88%;overflow:auto;border-radius:16px 16px 0 0;padding:8px 16px 24px;display:grid;gap:12px;scrollbar-width:none}
+.sht{display:flex;align-items:center;justify-content:space-between;gap:8px}.sht h3{font-size:20px;line-height:1.4}
+.toast{position:absolute;left:16px;right:16px;bottom:108px;background:var(--ink);color:var(--bg);border-radius:12px;padding:4px 4px 4px 16px;min-height:56px;display:flex;align-items:center;gap:8px;z-index:4}.toast span{flex:1}.toast button{background:none;font-weight:700;text-decoration:underline}
+.er{color:var(--red)}.wa{color:var(--warn)}
+.fld{display:grid;gap:4px;font-weight:600}.fld>*{font-weight:400}
+pre{margin:0;font:13px/1.5 ui-monospace,Menlo,monospace;overflow:auto;max-height:380px;background:var(--fill);padding:12px;border-radius:12px}
+.cen{height:100%;display:grid;align-content:center;justify-items:center;gap:14px;padding:24px;text-align:center}.cen.sp{background:#111;color:#fff}.login{width:min(100%,400px);display:grid;gap:16px;text-align:left}
+/* 가로 전체 화면 */
+.ls{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 280px;background:#14171b}.ls>.view{border-radius:0;aspect-ratio:auto;height:100%;max-height:none}.ls aside{background:var(--canvas);overflow-y:auto;padding:12px;display:grid;gap:10px;align-content:start;scrollbar-width:none}
+.ls.rp{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto;gap:2px}.ls.rp .an{border-radius:0;aspect-ratio:auto;height:100%}.ls.rp .pl{grid-column:1/-1;background:var(--bg);padding:6px 16px}
+@container(min-width:600px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.foot>*{width:100%;max-width:440px;justify-self:end}.body.m{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-content:start}.sheet{align-items:center;justify-content:center}.sheet>div{max-width:560px;border-radius:16px}.view.port{height:420px}}
+@container(min-width:840px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.body.s{display:grid;grid-template-columns:3fr 2fr;gap:24px;align-content:start}.ask{font-size:28px}}
+.col{display:flex;flex-direction:column;gap:12px}.col>*{flex:none}.pair{gap:12px}.pair:not(:empty){row-gap:12px}
+@container(max-width:599px){.pair{display:grid;gap:12px}.body.m>.col,.body.s>.col{display:contents}}
+@container(min-width:600px) and (max-width:839px){.body.s>.col{display:contents}}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.stage .dev{margin:auto}}
+</style></head><body>
+<div class="wrap"><header><h1>TKMS Tagger 재설계 와이어프레임</h1>
+<p>지금 앱의 기능은 그대로 두고, 화면마다 지금 필요한 버튼만 남겼습니다. 화면 안을 직접 눌러 확인하세요. 파일, 인물, 자막은 샘플이며 촬영과 전송은 흉내만 냅니다. <a href="index.html" style="color:var(--pri)">기존 와이어프레임</a></p></header>
+<nav class="tabs" id="tabs" aria-label="화면"></nav><div class="bar" id="bar"></div><main id="main"></main><div id="more"></div></div>
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const DUR=60000,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),mm=t=>{t=Math.round(t/1000);return String(t/60|0).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const TY={VIDEO:'동영상',PDF:'PDF',IMAGE:'이미지',TEXT:'텍스트'},TYI={VIDEO:'video',PDF:'page',IMAGE:'image',TEXT:'text'};
+const UNIT=f=>f.type=='PDF'?'쪽':'문단',isDoc=f=>f.type=='PDF'||f.type=='TEXT';
+const GR={cat:'형식',tag:'태그',person:'인물',date:'날짜',subject:'주제',job:'작업'};
+const COMMON=['왜 그렇게 하셨나요?','무엇을 보고 판단하나요?','초보자가 자주 하는 실수는?'],RECENT=['김명장','박명장','정명장'];
+const IC={play:'<path d="M8 5v14l11-7z" fill="currentColor"/>',pause:'<path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+range:'<path d="M4 12h16M7 7v10M17 7v10"/>',draw:'<path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/>',back:'<path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/>',fwd:'<path d="M13 7l5 5-5 5M6 7l5 5-5 5"/>',
+inPt:'<path d="M9 5H6v14h3M12 12h8M17 9l3 3-3 3"/>',outPt:'<path d="M15 5h3v14h-3M12 12H4M7 9l-3 3 3 3"/>',repeat:'<path d="M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3"/>',
+rect:'<rect x="5" y="6" width="14" height="12" rx="1"/>',curve:'<path d="M4 17c3-9 6 3 9-4s5-6 7-5"/>',pin:'<path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',
+undo:'<path d="M9 6L4 11l5 5M4 11h11a5 5 0 0 1 0 10h-3"/>',erase:'<path d="M8 20h12M5 15l9-9 5 5-9 9H8z"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',check:'<path d="M5 12l5 5 9-10"/>',
+prev:'<path d="M15 5l-7 7 7 7"/>',next:'<path d="M9 5l7 7-7 7"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',upc:'<path d="M6 15l6-6 6 6"/>',
+out:'<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>',plus:'<path d="M12 5v14M5 12h14"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',more:'<circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/>',
+cam:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+redo:'<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',clock:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',all:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V4h12"/>',
+multi:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 18l2 2 4-4"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+code:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',folder:'<path d="M3 6h6l2 2h10v11H3z"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>',rec:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
+send:'<path d="M4 12l16-8-6 16-3-7z"/>',files:'<path d="M8 3h8l4 4v11H8zM4 7v14h11"/>',server:'<rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/>',device:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+page:'<path d="M6 3h9l4 4v14H6zM14 3v5h5"/>',image:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 16l5-5 4 4 3-3 6 6"/>',text:'<path d="M5 6h14M5 10h14M5 14h10M5 18h8"/>',
+swap:'<path d="M4 8h14l-3-3M20 16H6l3 3"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',logout:'<path d="M14 4H5v16h9M10 12h10M17 9l3 3-3 3"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',speed:'<path d="M5 17a8 8 0 1 1 14 0M12 13l4-4"/>',
+expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',shrink:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',rotate:'<rect x="4" y="9" width="16" height="10" rx="2"/><path d="M8 5a6 6 0 0 1 9 1l1-3M18 6h-3"/>'};
+const ico=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+const b=(a,t,c='',d='')=>`<button data-a="${esc(a)}" class="${c}" ${d}>${t}</button>`;
+const ib=(a,k,l,c='',d='')=>b(a,ico(k),'ib '+c,`aria-label="${esc(l)}" title="${esc(l)}" ${d}`);
+const mi=(a,k,t,c='',d='')=>b(a,ico(k)+`<span>${t}</span>`,'mi '+c,d);
+
+/* 통신 상황: 문구는 lib/src/presentation/core/net_condition_texts.dart 그대로 */
+const NET={fail:['통신 끊김','계속 녹화할 수 있습니다'],nosrv:['서버에 연결할 수 없습니다','누르면 다시 확인합니다'],flap:['통신이 불안정합니다','끊긴 곳부터 이어서 보냅니다'],slow:['통신이 느립니다','전송에 시간이 걸립니다'],back:['다시 연결됐습니다','밀린 전송을 마쳤습니다'],exp:['처음부터 다시 올립니다','서버 보관 기간이 지났습니다'],srv:['서버가 받지 않은 파일이 있습니다','눌러서 확인하세요']};
+const SIMN={ok:'정상',fail:'통신 끊김',nosrv:'서버 접속 불가',flap:'자주 끊김',slow:'느린 통신',back:'다시 연결됨',exp:'서버 보관 기간 지남',srv:'서버가 파일 거부'};
+const SIMX={lock:'로그인 실패',sess:'로그인 만료',empty:'파일 없음',left:'묶지 않은 촬영본 남음',deny:'카메라·마이크 권한 거부',full:'녹화 시작 실패',call:'녹화 중 전화 수신',copy:'기기 사본 저장 실패',stt:'자막 만들기 실패',asset:'서버 목록 불러오기 실패'};
+
+/* 샘플 */
+const Q1='갭이 넓어지는 시점에 토치 각도를 왜 눕혔나요?',Q2='쇳물이 처지기 직전에 무엇을 보고 알아채나요?',TX='갭이 벌어지면 쇳물이 아래로 처집니다. 그래서 토치를 조금 눕히고 폭을 넓혀 줍니다.';
+let uid=100;
+const F_=(name,type,qs=[],o={})=>({id:++uid,name,type,qs:qs.map(([t,at=null])=>({t,at})),ans:[],dl:true,src:'local',ori:'land',...o});
+const an=(q,ee,a,z,o={})=>({id:++uid,q,ee,a,b:z,page:1,rois:[{s:'RECT',b:[.42,.42,.24,.3]}],dur:17000,mode:'VIDEO_AUDIO',stt:'done',tx:TX,up:1,...o});
+const I_=(files,o)=>{const L=files,t=L[0].name.replace(/\.\w+$/,'').replace(/_/g,' ');return{id:++uid,files:L,title:t+(L.length>1?` 외 ${L.length-1}개`:''),er:'이엔지니어',ee:[],subject:'',situation:'',job:'',kw:'',tags:'',date:'오늘',status:'미설정',...o}};
+const seed=()=>[
+I_([F_('탱크용접_작업영상.mp4','VIDEO',[[Q1,15000]],{ori:'port'}),F_('탱크용접_시공도면.pdf','PDF',[['이 치수에서 가장 조심할 곳은 어디인가요?',1]]),F_('탱크용접_비드사진.jpg','IMAGE',[['이 비드는 합격인가요? 무엇을 보고 판단하나요?']])],{key:'tank',ee:['정명장'],subject:'탱크 모서리 용접',job:'TK205_01-LD',tags:'#탱크',status:'준비됨'}),
+I_([F_('EX006_루트패스_용융풀_01.mp4','VIDEO',[[Q1,15000],[Q2,34000]])],{key:'one',ee:['김명장'],subject:'초층 처짐 방지',job:'EX006_01-LD-C',tags:'#6G용접 #초층보정',status:'준비됨'}),
+I_([F_('곡가공_선상가열.mp4','VIDEO',[[Q1,15000],[Q2,34000]],{ans:[an(Q1,'정명장',15000,32000)]})],{key:'multi',ee:['정명장','박명장'],subject:'가열선 간격',job:'HF201_01-LH',tags:'#곡가공 #변형',date:'이번 주',status:'태깅 중'}),
+I_([F_('배관_취부단차_점검.jpg','IMAGE')],{key:'new',tags:'#취부'}),
+I_([F_('블록조립_용접순서도.pdf','PDF',[[Q2,2]],{src:'server',dl:false})],{key:'srv',ee:['박명장'],subject:'변형 최소화 순서',job:'BL112_03-AS',tags:'#변형 #블록조립',date:'이번 주',status:'준비됨'}),
+I_([F_('필렛용접_비드외관.jpg','IMAGE',[[Q2]],{ans:[an(Q2,'김명장',0,0)]})],{key:'sent',ee:['김명장'],subject:'비드 외관 판정',job:'EX010_01-VT',tags:'#외관검사',date:'이번 주',status:'전송 완료'}),
+I_([F_('작업일지_6G시험편.txt','TEXT')],{key:'txt',tags:'#6G용접',date:'2026년 11월'}),
+I_([F_('축정렬_다이얼게이지.mp4','VIDEO',[[Q2,8000]],{src:'server',ans:[an(Q2,'박명장',8000,20000,{mode:'AUDIO'})]})],{key:'aud',ee:['박명장'],subject:'축 정렬 감각',job:'MC410_01-AL',tags:'#축정렬',date:'2026년 11월',status:'전송 완료'})];
+const PF=[['용접_토치각도_현장.mp4','VIDEO'],['비드_표면결함.jpg','IMAGE'],['배관_제작도면_B07.pdf','PDF'],['작업표준_요약.txt','TEXT'],['용접부_근접사진.jpg','IMAGE'],['위빙_동작영상.mov','VIDEO']];
+const AS=[['EX006_루트패스_용융풀_02.mp4','VIDEO','48.2MB · 12월 24일'],['블록조립_용접순서도.pdf','PDF','2.1MB · 12월 22일'],['도장_막두께_불량.jpg','IMAGE','3.4MB · 12월 18일'],['용접조건표_해설.txt','TEXT','12KB · 12월 11일'],['선체_곡블록_가열.mp4','VIDEO','61.0MB · 12월 9일'],['배관_스풀도면_C02.pdf','PDF','1.8MB · 12월 3일']];
+const fresh=()=>({scr:'home',dev:'phone',env:'ios',sim:'ok',all:false,ivs:seed(),cur:null,fi:0,qi:0,grp:'cat',per:'ee',q:'',shut:{},sel:false,picks:[],shots:[],pk:[],addTo:false,sh:null,x:null,msg:null,undo:null,
+ pos:0,play:false,rate:1,loop:false,a:0,b:12000,page:1,rois:[],tool:'RECT',pan:null,rec:'idle',rt:0,mode:'VIDEO_AUDIO',cam:'back',pip:0,who:null,redo:null,eq:null,op:null,shutA:false,pt:0,pp:false,fs:false,sp:0,dp:0});
+let st=fresh();
+
+/* 읽는 값 */
+const V=()=>st.ivs.find(i=>i.id==st.cur),F=()=>V().files[clamp(st.fi,0,V().files.length-1)],multi=()=>V().files.length>1;
+const qsOf=f=>f.qs.length?f.qs:[{t:'자유롭게 설명해 주세요',at:null}],Q=()=>qsOf(F())[clamp(st.qi,0,qsOf(F()).length-1)];
+const done=(f,t)=>f.ans.some(x=>x.q==t),left=f=>qsOf(f).filter(q=>!done(f,q.t)).length,find=(f,t,w)=>f.ans.find(x=>x.q==t&&x.ee==w);
+const who=()=>V().ee.includes(st.who)?st.who:V().ee[0]||'',nextWho=()=>V().ee.find(p=>!find(F(),Q().t,p));
+const answers=v=>v.files.flatMap(f=>f.ans),name=v=>v.files.length>1?v.title:v.files[0].name,mix=v=>Object.entries(TY).map(([k,n])=>[n,v.files.filter(f=>f.type==k).length]).filter(x=>x[1]).map(x=>x.join(' ')).join(', ');
+const nextFile=()=>{const L=V().files;for(let k=1;k<L.length;k++){const i=(st.fi+k)%L.length;if(left(L[i]))return i}return null};
+const okInfo=v=>v.title.trim()&&v.er.trim()&&v.ee.length,isDl=v=>v.files.every(f=>f.dl),hasSrv=v=>v.files.some(f=>f.src=='server');
+const cond=()=>NET[st.sim]?st.sim:'ok',hard=()=>/^(fail|nosrv)$/.test(st.sim),pend=()=>st.ivs.reduce((n,v)=>n+answers(v).filter(x=>x.up<1).length,0);
+const canRe=v=>!answers(v).length&&!/전송/.test(v.status);
+const at=(f,p)=>f.type=='VIDEO'?mm(p):p+UNIT(f);
+const savedN=()=>{const n=pend();return cond()=='ok'?'':!n?'기기에 저장했습니다.':hard()?`기기에 저장했습니다. 연결되면 ${n}건을 올립니다.`:st.sim=='exp'?'기기 보관본으로 다시 올리고 있습니다.':`기기에 저장했습니다. ${n}건을 올리고 있으며 앱을 닫아도 됩니다.`};
+
+/* 원본 그림 */
+const art=f=>f.type=='VIDEO'&&f.ori=='port'?`<svg viewBox="0 0 180 320" preserveAspectRatio="none"><path d="M0 150H80L88 230H0zM180 150H100L92 230H180z" fill="#9c9c9c"/><path d="M0 150H80L82 162H0zM180 150H100L98 162H180z" fill="#bcbcbc"/><path d="M84 176Q90 170 96 176L92 232H88z" fill="#6b6b6b"/><g class="torch"><path d="M88 174L118 60L136 66L96 176z" fill="#444"/><path d="M110 92Q114 72 132 74L152 82Q160 98 148 110L124 114Q106 108 110 92z" fill="#f4f4f4" stroke="#555" stroke-width="2"/><path d="M140 70L160 0H180V20L156 84z" fill="#8b8b8b"/><circle cx="90" cy="178" r="8" fill="#fff"/></g></svg>`
+:f.type=='VIDEO'?`<svg viewBox="0 0 320 180" preserveAspectRatio="none"><path d="M0 60H150L163 120H0zM320 60H178L165 120H320z" fill="#9c9c9c"/><path d="M0 60H150L152 70H0zM320 60H178L176 70H320z" fill="#bcbcbc"/><path d="M155 84Q164 78 173 84L166 122H162z" fill="#6b6b6b"/><g class="torch"><path d="M160 82L196 10L216 18L168 84z" fill="#444"/><path d="M222 34L268 0H320V14L240 50z" fill="#8b8b8b"/><path d="M186 30Q192 14 210 16L238 26Q246 40 234 52L204 56Q184 50 186 30z" fill="#f4f4f4" stroke="#555" stroke-width="2"/><path d="M190 34L210 40M190 42L208 48" stroke="#555" stroke-width="2"/><circle cx="164" cy="86" r="9" fill="#fff"/></g></svg>`
+:f.type=='IMAGE'?`<svg viewBox="0 0 320 180" preserveAspectRatio="none"><path d="M0 50H165V130H0z" fill="#aaa"/><path d="M165 62H320V142H165z" fill="#959595"/><path d="M0 50H165V64H0zM165 62H320V76H165z" fill="#c8c8c8"/><path d="M158 48Q172 96 158 142L172 144Q184 96 172 50z" fill="#666"/></svg>`
+:f.type=='PDF'?`<svg viewBox="0 0 320 180" preserveAspectRatio="none"><path fill="#fff" d="M30 8H290V172H30z"/><path d="M60 40H150V90H230V140M60 34V46M230 140H270M150 90V130H90" fill="none" stroke="#222" stroke-width="4"/><path d="M60 24H150M170 80V60H230" stroke="#777" fill="none"/><text x="92" y="21" font-size="11">1,250</text><text x="200" y="164" font-size="11">도면 ${st.page}쪽</text></svg>`
+:`<svg viewBox="0 0 320 180" preserveAspectRatio="none"><path fill="#fff" d="M30 8H290V172H30z"/>${[28,48,68,88,108,128,148].map((y,i)=>`<path d="M48 ${y}H${[270,250,262,190,268,240,150][i]}" stroke="#888" stroke-width="6"/>`).join('')}<text x="250" y="166" font-size="10">${st.page}문단</text></svg>`;
+const wv=()=>`<svg viewBox="0 0 200 60">${Array.from({length:32},(_,i)=>{const h=8+Math.abs(Math.sin(i*1.7)*36);return`<path d="M${8+i*6} ${30-h/2}v${h}" stroke="currentColor" stroke-width="3"/>`}).join('')}</svg>`;
+const face='<svg viewBox="0 0 60 80"><path d="M6 80Q8 54 30 54T54 80z" fill="#8a8a8a"/><circle cx="30" cy="36" r="15" fill="#c4c4c4"/><path d="M12 32Q14 12 30 12T48 32z" fill="#444"/></svg>';
+const roi=r=>r.s=='RECT'?`<i class="rr" style="left:${r.b[0]*100}%;top:${r.b[1]*100}%;width:${r.b[2]*100}%;height:${r.b[3]*100}%"></i>`:r.s=='POINT'?`<i class="rr pin" style="left:${r.p[0][0]*100}%;top:${r.p[0][1]*100}%"></i>`:`<svg viewBox="0 0 1 1" preserveAspectRatio="none" style="pointer-events:none">${[['#fff',7],['#2b5788',3]].map(([c,w])=>`<polyline points="${r.p.map(p=>p.join()).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
+const isP=f=>f.type=='VIDEO'&&f.ori=='port';
+const med=(f,x='')=>`<div class="media ${isP(f)?'port':''}">${art(f)}${x}</div>`;
+const view=(f,rois,extra='',c='',d='')=>`<div class="view ${isP(f)?'port':''} ${c}" ${d}>${med(f,rois.map(roi).join('')+'<span class="tmp"></span>')}${extra}</div>`;
+const fsb=f=>f.type=='VIDEO'?ib('fs','expand','전체 화면','fsb'):'';
+
+/* 공통 부품 */
+const badge=(v,t)=>{const [k,c]={'미설정':['rec',''],'준비됨':['check','p'],'태깅 중':['draw','p'],'전송 대기':['clock','w'],'전송 완료':['check','g'],'전송 실패':['close','b']}[v.status];return`<span class="bd ${c}">${ico(k)}${t||v.status}</span>`};
+const net=()=>{const c=NET[cond()];if(!c)return'';const n=pend();return b('sh:queue',`${c[0]}<small>${n&&st.sim!='srv'?`보낼 것 ${n}건 · ${st.sim=='back'?'보내는 중':c[1]}`:c[1]}</small>`,'net '+(/^(srv|exp)$/.test(st.sim)?'bad':st.sim=='back'?'good':''))};
+const head=k=>{const n=answers(V()).length;return`<div class="hd">${ib('home','prev','목록으로','q')}<h2>${esc(V().title||'제목 없음')}</h2>${ib('sh:more','more','인터뷰 메뉴','q')}</div><nav class="stp" aria-label="단계">${[['meta','준비'],['studio','녹화'],['replay','확인·전송']].map(([x,t])=>b('step:'+x,t+(x=='replay'&&n?`<i>${n}</i>`:''),x==k?'on':'',x==k?'aria-current="step"':'')).join('')}</nav>${net()}`};
+const ftabs=f=>V().files.length<2?'':`<div class="ft" role="group" aria-label="파일">${V().files.map((x,i)=>b('file:'+i,ico(TYI[x.type])+(i+1),x==f?'on':'',`aria-pressed="${x==f}" aria-label="${i+1}. ${esc(x.name)}, 질문 ${x.qs.length}개"`)).join('')}</div>`;
+/* 파일 전환 줄. 줄과 미리보기를 밀어도 넘어간다 */
+const fsw=f=>{const N=V().files.length,i=st.fi;return N<2?'':`<div class="row" data-swipe role="group" aria-label="파일 전환, 파일 ${i+1}/${N}. 좌우로 밀어도 넘어갑니다">${ib('step1:-1','prev','이전 파일','',i?'':'disabled')}${b('sh:files',`<b>파일 ${i+1} / ${N}</b><small>${TY[f.type]} · 질문 ${f.qs.length}개</small>`,'fc x',`aria-label="파일 목록, 파일 ${i+1}/${N}"`)}${ib('step1:1','next','다음 파일','',i<N-1?'':'disabled')}</div>`};
+const pages=f=>`<div class="row">${ib('pg:-1','prev','이전 '+UNIT(f),'',st.page>1?'':'disabled')}<b class="x" style="text-align:center">${st.page} / 5${UNIT(f)}</b>${ib('pg:1','next','다음 '+UNIT(f),'',st.page<5?'':'disabled')}</div>`;
+const playB=()=>ib('play',st.play?'pause':'play',st.play?'정지':'재생');
+const whoIn=()=>`<div class="row"><input class="x" id="nw" aria-label="답변자 이름" placeholder="다른 이름 입력">${b('whoadd','추가')}</div>`;
+
+/* 화면 */
+const S={
+splash:()=>`<div class="cen sp"><img src="logo/splash_mark.png" width="170" alt="TKMS Tagger 로고"><b style="font-size:24px">TKMS Tagger</b></div>`,
+login:()=>`<div class="cen" style="background:var(--bg)"><img src="logo/app_icon.png" width="72" style="border-radius:16px" alt=""><div><b style="font-size:24px">TKMS Tagger</b><br><small>명장의 노하우를 기록합니다</small></div><div class="login"><h3>${st.back?'다시 로그인':'로그인'}</h3><label class="fld">아이디<input value="engineer01" readonly></label><label class="fld">비밀번호<span class="row"><input class="x" type="${st.pw?'text':'password'}" value="tagger2026" readonly>${ib('pw','eye',st.pw?'비밀번호 숨기기':'비밀번호 보기')}</span></label>${st.lerr?`<p class="er" role="alert">${st.lerr}</p>`:''}${b('login','로그인','go')}<small style="text-align:center">로그아웃할 때까지 로그인이 유지됩니다.</small></div></div>`,
+home(){const n=st.picks.reduce((s,i)=>s+st.ivs.find(v=>v.id==i).files.length,0),o=V();
+return`<div class="scr"><div class="hd">${st.sel?ib('selx','close','선택 취소','q'):'<img src="logo/app_icon.png" alt="">'}<h2>${st.sel?(n?`파일 ${n}개 선택`:'묶을 인터뷰를 고르세요'):'인터뷰'}</h2>${st.sel?'':ib('sh:acct','user','계정: 이엔지니어','q')}</div>${net()}<div class="body">
+${o&&!st.sel?b('open:'+o.id,`<span><small>이어서 하기 · ${{studio:'녹화',replay:'확인·전송',meta:'준비'}[dest(o)]}</small><b>${esc(o.title)}</b></span>${ico('next')}`,'cont'):''}
+${st.shots.length&&!st.sel?`<div class="cd"><p>촬영한 파일 ${st.shots.length}개가 남아 있습니다.</p>${b('add','이어서 묶기','tx l')}</div>`:''}
+<div class="row"><input class="x" id="q" type="search" aria-label="검색" placeholder="파일명, 태그, 인물 검색" value="${esc(st.q)}">${b('sh:view',GR[st.grp]+ico('down'),'ch','aria-label="보기 방식: '+GR[st.grp]+'"')}</div>
+<div class="list col">${list()}</div></div>
+<div class="foot">${st.sel?b('selok',`${n}개로 인터뷰 준비`,'go',n?'':'disabled'):b('add',ico('plus')+'새 인터뷰','go')}</div></div>`},
+meta(){const v=V(),f=F(),ok=okInfo(v),tot=v.files.reduce((n,x)=>n+x.qs.filter(q=>q.t.trim()).length,0),info=v.title.trim()&&v.er.trim();
+return`<div class="scr">${head('meta')}<div class="body m"><div class="col">
+<section class="cd ${v.ee.length?'':'req'}"><div class="lb"><span>누가 답변하나요? <em>필수</em></span></div><div class="wr">${[...new Set([...RECENT,...v.ee])].map(p=>b('ee:'+p,(v.ee.includes(p)?ico('check'):'')+esc(p),'ch '+(v.ee.includes(p)?'on':''),`aria-pressed="${v.ee.includes(p)}"`)).join('')}${b('sh:who',ico('plus')+'다른 사람','ch')}</div></section>
+<section class="cd"><div class="lb"><span>원본${multi()?` ${v.files.length}개`:''}</span>${multi()?b('sh:files','편집','tx'):b('addmore','파일 추가','tx')}</div>${fsw(f)}
+${view(f,[],fsb(f),'','data-swipe data-dbl')}
+${f.type=='VIDEO'?`<div class="pl">${playB()}<div class="tl" data-plain><i class="pv"></i><i class="ph"></i></div><span class="now"></span></div>`:isDoc(f)?pages(f):''}
+<small>${multi()?st.fi+1+'. ':''}${esc(f.name)}</small></section></div><div class="col">
+<section class="cd"><div class="lb"><span>${multi()?`${st.fi+1}번 파일 질문`:'예상 질문'} <small>선택</small></span></div>
+${f.qs.length?`<div class="lst">${f.qs.map((q,i)=>st.eq===i?qEdit(f,q,i):b('eq:'+i,`<span><b>${i+1}. ${esc(q.t)||'질문을 입력하세요'}</b>${q.at!=null?`<small>${at(f,q.at)}에서 묻기</small>`:''}</span>${ico('draw')}`,'li')).join('')}</div>`:'<small>질문 없이 시작하면 자유롭게 설명을 듣습니다</small>'}
+${b('sh:ask',ico('plus')+'질문 추가','mi')}</section>
+<section class="cd ${info?'':'req'}">${b('sh:info',`<span><b>인터뷰 정보</b><small class="${info?'':'er'}">${info?`${esc(v.title)} · 질문자 ${esc(v.er)}`:'제목과 질문자를 입력하세요'}</small></span>${ico('next')}`,'li')}</section></div></div>
+<div class="foot"><small>${tot?(multi()?`질문 ${tot}개 · `+v.files.map((x,i)=>`${i+1}번 ${x.qs.length}`).join(', '):`질문 ${tot}개`):'질문 없이 시작하면 자유롭게 설명을 듣습니다'}${ok?'':` · ${v.ee.length?'제목과 질문자를 입력하세요':'답변자를 고르세요'}`}</small>${b('step:studio','인터뷰 시작','go',ok?'':'disabled')}</div></div>`},
+studio(){const v=V(),f=F(),q=Q(),R=/^(on|pause)$/.test(st.rec),D=st.rec=='done',P=st.rec=='pause',w=who(),nw=nextWho(),me=v.ee.length>1,nf=nextFile(),L=qsOf(f),had=find(f,q.t,w),tool=st.pan&&!R;
+const posT=`${multi()?`파일 ${st.fi+1}/${v.files.length} · `:''}질문 ${st.qi+1}/${L.length}`;
+return`<div class="scr">${R?`<div class="hd rec ${P?'pz':''}" role="status">${ico(P?'pause':'rec')}<span>${P?'일시정지':'녹화 중'} <span class="rt"></span></span>${me?`<span>· ${esc(w)}</span>`:''}</div>`:head('studio')}
+<div class="body s fit"><div class="col fit">${view(f,st.rois,(R||st.pan=='roi'?'':fsb(f))+(st.mode=='VIDEO_AUDIO'&&st.pan!='roi'?b('pip',face,'pip c'+st.pip,'aria-label="카메라 화면 위치 옮기기"'):''),st.pan=='roi'?'draw':'',multi()&&!R&&st.pan!='roi'?'data-swipe':'')}
+${toolRow(f,R)}${R?dock(f,R):''}${R&&st.mode=='AUDIO'?`<div class="wv">${wv()}</div>`:''}</div>
+${tool?`<div class="col">${dock(f,R)}<small>${posT}</small><b>${esc(q.t)}</b></div>`:`<div class="col"><section class="cd" ${R?'':'data-qswipe'}>${R?`<small>${posT}</small>`:b('sh:qs',`<span>${posT}${done(f,q.t)?' · 답변 완료':''}</span>${ico('down')}`,'pick','aria-label="질문 목록, '+posT+'"')}<p class="ask">${esc(q.t)}</p></section>
+${R?'':`<div class="${D?'':'two2'}">${b('sh:whos',ico('user')+`<span>${esc(w)}${me?` <small>${v.ee.filter(p=>find(f,q.t,p)).length}/${v.ee.length}명</small>`:''}</span>`+ico('down'),'pick',`aria-label="답변자: ${esc(w)}"`)}${D?'':b('sh:mode',ico(st.mode=='AUDIO'?'mic':'cam')+`<span>${modeT()}</span>`+ico('down'),'pick',`aria-label="녹화 방식: ${modeT()}"`)}</div>`}
+${had&&!D&&!R?`<small>${esc(w)}님은 이 질문에 이미 답변했습니다. 녹화하면 그 답변을 바꿉니다.</small>`:''}</div>`}</div>
+<div class="foot">${tool?b('pan:'+st.pan,ico('check')+(st.pan=='roi'?'표시 완료':'구간 조절 완료'),'go')
+:R?`<div class="g2">${b(P?'resume':'pause',ico(P?'rec':'pause')+(P?'이어서 녹화':'잠시 멈춤'),'go',`style="background:var(--fill);color:var(--ink)"`)}${b('stop',ico('stop')+'녹화 끝내기','go r')}</div>`
+:D?`<p><b>${st.cut?'녹화가 중단됐습니다. 저장된 부분을 확인하세요.':`${me?esc(w)+'님 ':''}답변을 저장했습니다.`}</b>${st.sim=='copy'?'<br><small>기기에 사본을 저장하지 못했습니다. 답변은 앱에 보관했습니다.</small>':''}${savedN()?`<br><small>${savedN()}</small>`:''}</p><div class="${me&&nw?'g2':''}">${b('again','다시 녹화','','style="width:100%"')}${me&&nw?b('whogo:'+nw,`${esc(nw)} 추가 녹화`):''}</div>${left(f)?b('next','다음 질문','go'):nf!=null?b('next',`다음 파일 질문 (${nf+1}/${v.files.length})`,'go'):b('review','확인하러 가기','go')}`
+:b('rec',ico('rec')+(st.mode=='AUDIO'?'녹음 시작':'녹화 시작'),'go r')}</div></div>`},
+replay(){const v=V(),A=answers(v),n=v.files.reduce((s,f)=>s+left(f),0),o=opened();
+const lbl=v.status=='전송 대기'?'전송 상태 보기':hard()?'전송 예약하기':v.status=='전송 실패'?'다시 보내기':v.status=='전송 완료'?'수정본 다시 보내기':'TKMS로 보내기';
+if(!A.length)return`<div class="scr">${head('replay')}<div class="body"><div class="em">${ico('rec')}<b>아직 녹화한 답변이 없습니다</b>${b('step:studio','녹화하러 가기')}</div></div></div>`;
+return`<div class="scr">${head('replay')}<div class="body">${v.files.map((f,fi)=>`${multi()?`<div><b>${fi+1}. ${TY[f.type]}</b> <small>${esc(f.name)}</small></div>`:''}${qsOf(f).map(q=>{const L=f.ans.filter(x=>x.q==q.t);return L.length?L.map(x=>row(v,f,x,o==x)).join(''):`<div class="ac">${b(`recq:${fi}:${qsOf(f).indexOf(q)}`,`<span><b>${esc(q.t)}</b><small class="wa">아직 답변이 없습니다 · 녹화하기</small></span>${ico('rec')}`,'li')}</div>`}).join('')}${f.ans.filter(x=>!qsOf(f).some(q=>q.t==x.q)).map(x=>row(v,f,x,o==x)).join('')}`).join('')}</div>
+<div class="foot"><small>${/전송/.test(v.status)?badge(v)+' ':''}답변 ${A.length}건 · ${mm(A.reduce((s,x)=>s+x.dur,0))}${n?` · <span class="wa">남은 질문 ${n}개</span>`:''}${savedN()?'<br>'+savedN():''}</small>${b('send',lbl,'go')}</div></div>`}};
+const modeT=()=>st.mode=='AUDIO'?'음성만':`영상+음성 <small>${st.cam=='back'?'뒤':'앞'}</small>`;
+const opened=()=>{if(st.shutA)return null;const A=answers(V());return A.find(x=>x.id==st.op)||A[0]};
+const row=(v,f,x,o)=>`<div class="ac ${o?'open':''}">${b('op:'+x.id,`<span><b>${esc(x.q)}</b><small>${v.ee.length>1?esc(x.ee)+' · ':''}${x.mode=='AUDIO'?'음성':'영상'} 답변 ${mm(x.dur)} · ${f.type=='VIDEO'?`원본 ${mm(x.a)}~${mm(x.b)}`:f.type=='IMAGE'?'이미지':x.page+UNIT(f)}</small></span>${ico(o?'upc':'down')}`,'li',`aria-expanded="${o}"`)}${o?`<div class="acb"><div class="pair">${view(f,x.rois,fsb(f))}<div class="an ${x.mode=='AUDIO'?'wv':''}">${x.mode=='AUDIO'?wv():face}</div></div><div class="pl">${ib('pp',st.pp?'pause':'play',st.pp?'정지':'원본과 답변 함께 재생')}<div class="pr"><i class="pb"></i></div><span class="pn"></span></div>
+${x.stt=='run'?`<p>${hard()?'연결되면 자막을 만듭니다.':'STT가 자막을 만드는 중입니다.'}</p>`:`<label class="fld"><span>${x.stt=='fail'?'<small>자막을 만들지 못했습니다. 직접 입력할 수 있습니다.</small>':'STT 자막 <span class="bd" style="margin:0">샘플</span>'}</span><textarea data-tx="${x.id}" rows="3">${esc(x.tx)}</textarea></label>`}
+<div class="g2">${b('redo:'+x.id,'다시 녹화')}${b('del:'+x.id,'삭제')}</div></div>`:''}</div>`;
+const qEdit=(f,q,i)=>`<div class="col" style="padding:10px 0;gap:8px"><textarea data-q="${i}" id="qe" rows="2" aria-label="질문 ${i+1}" placeholder="질문을 입력하세요">${esc(q.t)}</textarea><div class="row">${f.type=='IMAGE'?'<span class="x"></span>':b('qat:'+i,ico('clock')+`<span class="qn">${q.at!=null?at(f,q.at)+' 연결됨':'지금 위치 연결'}</span>`,'ch x '+(q.at!=null?'on':''),`aria-pressed="${q.at!=null}"`)}${ib('sh:qm:'+i,'more','질문 메뉴')}${b('eq:-1','완료')}</div></div>`;
+/* 원본 조작: 평소에는 한 줄과 버튼 2개. 도구를 열면 질문 자리에 도구가 들어온다 */
+const tools=(f,R)=>toolRow(f,R)+dock(f,R);
+const toolRow=(f,R)=>{const vd=f.type=='VIDEO',n=st.rois.length;
+return`${vd?`<div class="pl">${playB()}<div class="tl"><i class="rg"></i>${R?'':'<i class="h" data-h="a"></i><i class="h" data-h="b"></i>'}<i class="ph"></i></div><span class="now"></span></div>`:isDoc(f)?pages(f):''}
+<div class="${vd?'two2':''}">${vd?b('pan:range',ico('range')+'<span>구간 <span class="ab"></span></span>','pick '+(st.pan=='range'?'on':''),`aria-expanded="${st.pan=='range'}"`):''}${b('pan:roi',ico('draw')+`<span>부위 표시${n?` ${n}`:''}</span>`,'pick '+(st.pan=='roi'?'on':''),`aria-expanded="${st.pan=='roi'}"`)}</div>`};
+const dock=(f,R)=>{const vd=f.type=='VIDEO',n=st.rois.length,t=(a,k,l,on)=>b(a,ico(k)+l,on?'on':'');
+return`${st.pan=='range'&&vd?`<div class="dock" role="group" aria-label="구간 조절 도구">${R?'':`<div class="g2">${t('seta','inPt','여기부터')}${t('setb','outPt','여기까지')}</div>`}<div class="g2">${t('nud:-100','back','0.1초 뒤로')}${t('nud:100','fwd','0.1초 앞으로')}${t('rate','speed',`속도 ${st.rate}×`)}${t('loop','repeat','반복',st.loop)}</div></div>`:''}
+${st.pan=='roi'?`<div class="dock" role="group" aria-label="부위 표시 도구"><div class="g3">${[['RECT','rect','박스'],['FREEHAND','curve','곡선'],['POINT','pin','핀']].map(([k,i,l])=>t('tool:'+k,i,l,st.tool==k)).join('')}</div><div class="g2">${b('undoR',ico('undo')+'되돌리기','',n?'':'disabled')}${b('clrR',ico('erase')+'모두 지우기','',n?'':'disabled')}</div></div>`:''}`};
+/* 가로 전체 화면 */
+const canFs=()=>!st.all&&!!V()&&/meta|studio|replay/.test(st.scr)&&!/^(on|pause)$/.test(st.rec)&&(st.scr=='replay'?opened()&&V().files.find(f=>f.ans.includes(opened())).type=='VIDEO':F().type=='VIDEO');
+const land=()=>{const ex=ib('fsx','shrink',st.dev=='phone'?'세로 화면으로 돌아가기':'전체 화면 끝내기');
+if(st.scr=='replay'){const x=opened(),f=V().files.find(f=>f.ans.includes(x));return`<div class="ls rp">${view(f,x.rois,'<span class="tag">원본</span>')}<div class="an ${x.mode=='AUDIO'?'wv':''}">${x.mode=='AUDIO'?wv():face}</div><div class="pl">${ib('pp',st.pp?'pause':'play',st.pp?'정지':'원본과 답변 함께 재생')}<div class="pr"><i class="pb"></i></div><span class="pn"></span>${ex}</div></div>`}
+const f=F();if(st.scr=='studio')return`<div class="ls">${view(f,st.rois,'',st.pan=='roi'?'draw':'')}<aside><div class="row"><small class="x">${multi()?`파일 ${st.fi+1}/${V().files.length} · `:''}질문 ${st.qi+1}/${qsOf(f).length}</small>${ex}</div><b>${esc(Q().t)}</b>${tools(f,false)}</aside></div>`;
+return`<div class="ls">${view(f,[])}<aside><div class="row"><b class="x">${esc(f.name)}</b>${ex}</div><div class="g3">${ib('skip:-5000','back','5초 뒤로','','style="width:100%"')}${playB().replace('class="ib','style="width:100%" class="ib')}${ib('skip:5000','fwd','5초 앞으로','','style="width:100%"')}</div><div class="tl" data-plain><i class="pv"></i><i class="ph"></i></div><small class="now"></small>${ftabs(f)}</aside></div>`};
+
+/* 목록 */
+const empty=(k,t,d,x='')=>`<div class="em">${ico(k)}<b>${t}</b><span>${d}</span>${x}</div>`;
+function list(){if(st.sim=='empty')return empty('folder','파일이 없습니다','아래 버튼으로 첫 인터뷰를 만드세요.');
+const k=st.q.trim().toLowerCase(),G={};
+for(const v of st.ivs){if(k&&![v.title,v.er,...v.ee,v.tags,v.subject,...v.files.map(f=>f.name)].join(' ').toLowerCase().includes(k))continue;
+const ty=[...new Set(v.files.map(f=>f.type))],w=v.tags.split(/\s+/).filter(Boolean);for(const g of {cat:[ty.length>1?'여러 형식':TY[ty[0]]],tag:w.length?w:[''],person:[st.per=='er'?v.er:v.ee[0]],date:[v.date],subject:[v.subject],job:[v.job]}[st.grp])(G[g||'미지정']??=[]).push(v)}
+if(!Object.keys(G).length)return empty('list','검색 결과가 없습니다','다른 단어로 찾아 보세요.',b('qclr','검색어 지우기'));
+const nd=st.ivs.filter(v=>!isDl(v)).length;
+return(hard()?'<div class="cd">서버 파일은 기기에 받아 둔 것만 열 수 있습니다.</div>':/flap|slow/.test(st.sim)&&nd?`<div class="cd"><p>통신이 될 때 미리 받아 두세요</p>${b('dlall',`${nd}개 모두 받기`,'tx l')}</div>`:'')+Object.entries(G).map(([g,L])=>`<div>${b('shut:'+g,`<span>${esc(g)} ${L.length}</span>${ico(st.shut[g]?'down':'upc')}`,'gh',`aria-expanded="${!st.shut[g]}"`)}${st.shut[g]?'':`<div class="cards">${L.map(card).join('')}</div>`}</div>`).join('')}
+function card(v){const n=v.files.length,p=st.picks.indexOf(v.id),no=!st.sel?'':!canRe(v)?'답변이 있어 새로 묶을 수 없음':hard()&&!isDl(v)?'기기에 받은 뒤 선택 가능':'';
+const s=[v.status,hasSrv(v)?'서버':'',hasSrv(v)&&cond()!='ok'?(isDl(v)?'기기에 있음':'받기 필요'):''].filter(Boolean).join(' · ');
+return`<div class="card ${p>=0?'on':''}"><button class="op" data-a="${st.sel?'tog':'open'}:${v.id}" ${no?'disabled':''}>${st.sel?`<span class="ck ${p>=0?'on':''}">${p>=0?p+1:''}</span>`:''}<span class="th">${ico(TYI[v.files[0].type])}${n>1?`<i>${n}</i>`:''}</span><span><b>${esc(name(v))}</b><small>${n>1?mix(v)+' · ':''}${esc(v.ee.join(', ')||'답변자 미지정')} ${esc(v.tags)}</small>${badge(v,s)}${no?`<small>${no}</small>`:''}</span></button>${st.sel?'':ib('sh:card:'+v.id,'more',name(v)+' 메뉴','q')}</div>`}
+const manifest=v=>JSON.stringify({session_id:'TKMS-MOB-SAMPLE-001',source_files:v.files.map((f,i)=>({order:i+1,file_name:f.name,media_type:f.type})),metadata:{title:v.title,interviewer:v.er,interviewees:v.ee,tag_type:'MANUAL'},tacit_annotations:v.files.flatMap(f=>f.ans.map(x=>({file_name:f.name,question:x.q,interviewee:x.ee,timeline:f.type=='VIDEO'?{start_ms:Math.round(x.a),end_ms:Math.round(x.b)}:null,screen_roi:x.rois.length,expert_response:{record_type:x.mode,duration_ms:Math.round(x.dur)}})))},null,2);
+
+/* 시트: [제목, 내용] */
+const pickRow=(a,p,t,s,d='',x='')=>b(a,`<span class="ck ${p>=0?'on':''}">${p>=0?p+1:''}</span><span><b>${t}</b><small>${s}</small>${x}</span>`,'li',d);
+const into=n=>st.addTo?`인터뷰에 ${n}개 추가`:`${n}개로 인터뷰 준비`;
+const SH={
+add:()=>[st.addTo?'이 인터뷰에 파일 추가':'새 인터뷰',`<div class="til g2">${st.env=='ios'?b('pick:gal',ico('image')+'갤러리')+b('pick:doc',ico('page')+'문서'):b('pick:any',ico('device')+'기기 파일')}${b('cam:IMAGE',ico('cam')+'사진 촬영')}${b('cam:VIDEO',ico('video')+'동영상 촬영')}${b('sh:asset',ico('server')+'서버에서 고르기')}${st.addTo?'':b('selm',ico('multi')+'목록에서 묶기')}</div><small>여러 개를 고르면 인터뷰 하나로 묶습니다.</small>`],
+sys:()=>[st.from=='gal'?'사진 보관함':st.from=='doc'?'파일 앱':'최근 파일',`<small>${st.env=='ios'?'iOS':'Android'} 시스템 화면을 흉내 낸 샘플입니다.</small><div class="lst">${PF.map((f,i)=>[f,i]).filter(([f])=>st.from=='any'||(st.from=='gal')==/VIDEO|IMAGE/.test(f[1])).map(([f,i])=>pickRow('pkt:'+i,st.pk.indexOf(i),f[0],TY[f[1]])).join('')}</div>${b('pkok',st.swap?'이 파일로 교체':into(st.pk.length),'go',st.pk.length?'':'disabled')}`],
+cam:()=>[(st.camt=='VIDEO'?'동영상':'사진')+' 촬영',`<small>기기 카메라 화면을 흉내 낸 샘플입니다.</small>${view({type:st.camt},[])}${b('shoot',st.camt=='VIDEO'?'촬영하고 사용':'찍고 사용','go r')}`],
+shots:()=>[`촬영한 파일 ${st.shots.length}개`,`<div class="lst">${st.shots.map((x,i)=>`<div class="row"><span class="x">${x[0]}</span>${ib('shotx:'+i,'out',x[0]+' 빼기','q')}</div>`).join('')}</div><div class="g2">${b('cam:IMAGE','사진 더 촬영')}${b('cam:VIDEO','동영상 더 촬영')}</div>${b('shotok',into(st.shots.length),'go',st.shots.length?'':'disabled')}`],
+nocam:()=>['카메라를 쓸 수 없습니다',`<p>기기 설정에서 카메라를 허용하거나, 이미 찍은 파일을 고르세요.</p>${b('pick:'+(st.env=='ios'?'gal':'any'),'기기에서 파일 선택','go')}`],
+asset:()=>{const k=(st.aq||'').toLowerCase(),L=AS.map((a,i)=>[a,i]).filter(([a])=>a[0].toLowerCase().includes(k)),M=st.amore||k?L:L.slice(0,4),bad=st.sim=='asset'||hard();return['서버에서 고르기',`<input id="aq" type="search" aria-label="에셋 검색" placeholder="파일명 검색" value="${esc(st.aq||'')}"><div class="al col">${bad?`<p>서버에 연결하지 못했습니다. 통신 상태를 확인하고 다시 시도하세요.</p>${b('aretry','다시 시도')}`:!M.length?'<small>찾는 파일이 없습니다.</small>':`<div class="lst">${M.map(([a,i])=>{const inL=st.ivs.some(v=>v.files.some(f=>f.name==a[0]));return pickRow('pka:'+i,st.pk.indexOf(i),a[0],`${TY[a[1]]} · ${a[2]}`,inL?'disabled':'',inL?'<small>목록에 있음</small>':'')}).join('')}</div>${M.length<L.length?b('amore','더 보기'):''}`}</div>${b('assetok',into(st.pk.length),'go',st.pk.length&&!bad?'':'disabled')}`]},
+prep:()=>[st.preT||'파일 준비 중',`<div class="pr"><i class="dp"></i></div>${cond()=='ok'?'':'<p>받아 두면 통신이 끊겨도 열 수 있습니다.</p>'}`,'lock'],
+need:()=>['아직 받지 않은 파일입니다','<p>지금은 서버에서 받을 수 없습니다. 연결되면 열 수 있습니다.</p>'],
+view:()=>['보기 방식',`<div class="g3">${Object.entries(GR).map(([k,v])=>b('grp:'+k,v,'ch '+(st.grp==k?'on':''),`style="justify-content:center" aria-pressed="${st.grp==k}"`)).join('')}</div>${st.grp=='person'?`<div class="g2">${[['ee','답변자별'],['er','질문자별']].map(([k,v])=>b('per:'+k,v,'ch '+(st.per==k?'on':''),'style="justify-content:center"')).join('')}</div>`:''}`],
+card:()=>{const v=st.ivs.find(i=>i.id==st.x),m=v.files.length>1,sent=v.status=='전송 완료';return[esc(name(v)),`${m?`<small>${v.files.map((f,i)=>`${i+1}. ${esc(f.name)}`).join('<br>')}</small>`:''}${mi('edit','draw','인터뷰 정보 수정')}${m?'':mi('swap','swap','파일 교체','',canRe(v)?'':'disabled')}${isDl(v)?'':mi('dl','dl','기기에 받아 두기','',hard()?'disabled':'')}${mi('purge','erase','기기에서 파일 지우기','',sent&&isDl(v)?'':'disabled')}<small>${!isDl(v)?'기기에 없는 파일이 있습니다. 열면 서버에서 받습니다.':sent?'서버에 있으므로 다시 받을 수 있습니다.':'전송이 끝난 뒤에만 지울 수 있습니다.'}</small>${mi('vdel','trash',m?'인터뷰를 목록에서 삭제':'목록에서 삭제','d')}`]},
+acct:()=>['이엔지니어',`<p>engineer01 (샘플)</p><p>${pend()?`보내는 중인 것이 ${pend()}건 있습니다. 로그아웃해도 보내기 시작한 파일은 계속 올라가고, 나머지는 다시 로그인하면 이어서 보냅니다.`:'로그아웃해도 이 기기에 저장한 파일과 답변은 지워지지 않습니다.'}</p>${mi('logout','logout','로그아웃')}`],
+more:()=>['인터뷰 메뉴',`${mi('sh:info','draw','인터뷰 정보 수정')}${mi('sh:files','files','파일 편집')}${answers(V()).length?mi('sh:json','code','전송 데이터 보기'):''}${mi('sh:acct','user','계정')}`],
+info:()=>{const v=V(),l=(k,t,p='',r='')=>`<label class="fld"><span>${t} ${r?'<small style="color:var(--pri)">필수</small>':''}</span><input data-m="${k}" value="${esc(v[k])}" placeholder="${p}"></label>`;return['인터뷰 정보',l('title','제목','',1)+l('er','질문자','',1)+l('subject','주제')+l('situation','상황','예: 취부 단차 1.5mm')+l('job','작업 번호')+l('kw','키워드','쉼표로 구분')+l('tags','태그','#태그')+b('close','완료','go')]},
+files:()=>[`파일 ${V().files.length}개`,`<div class="lst">${V().files.map((f,i)=>`<div class="row">${b('fgo:'+i,`${ico(TYI[f.type])}<span><b>${i+1}. ${esc(f.name)}</b><small>질문 ${f.qs.length}개${f.qs.some(q=>q.at!=null)?' · 위치 연결 있음':''} · 답변 ${f.ans.length}건</small></span>`,'li x')}${multi()?ib('fup:'+i,'up',f.name+' 앞으로','q',i?'':'disabled')+ib('fout:'+i,'out',f.ans.length?'답변이 있는 파일은 뺄 수 없습니다':f.name+' 빼기','q',f.ans.length?'disabled':''):''}</div>`).join('')}</div>${mi('addmore','plus','이 인터뷰에 파일 추가')}`],
+who:()=>['답변자 추가',whoIn()],
+whos:()=>{const v=V(),f=F(),q=Q();return['답변자',`<div class="wr">${v.ee.map(p=>{const d=find(f,q.t,p);return b('whogo:'+p,(d?ico('check'):'')+esc(p),'ch '+(p==who()?'on':''),`aria-label="${esc(p)}${d?', 이 질문 답변함':''}"`)}).join('')}</div><b>답변자 추가</b><div class="wr">${RECENT.filter(p=>!v.ee.includes(p)).map(p=>b('whonew:'+p,ico('plus')+p,'ch')).join('')}</div>${whoIn()}<small>추가한 사람으로 지금 질문을 이어서 녹화합니다. 구간과 부위는 그대로 씁니다.</small>`]},
+mode:()=>['녹화 방식',`<div class="til g2">${b('mode:VIDEO_AUDIO',ico('cam')+'영상+음성','ch '+(st.mode!='AUDIO'?'on':''))}${b('mode:AUDIO',ico('mic')+'음성만','ch '+(st.mode=='AUDIO'?'on':''))}</div>${st.mode=='AUDIO'?'':`<b>카메라</b><div class="g2">${[['back','뒤 카메라'],['front','앞 카메라']].map(([k,t])=>b('camf:'+k,t,'ch '+(st.cam==k?'on':''),'style="justify-content:center"')).join('')}</div>`}${b('close','완료','go')}`],
+qs:()=>['질문',`${V().files.map((f,i)=>`${multi()?`<small>${i+1}. ${esc(f.name)}</small>`:''}<div class="lst">${qsOf(f).map((q,j)=>b(`goq:${i}:${j}`,`<span><b>${esc(q.t)}</b><small>${done(f,q.t)?`답변 완료 · ${f.ans.filter(x=>x.q==q.t).length}건`:'남은 질문'}</small></span>${done(f,q.t)?ico('check'):''}`,'li',i==st.fi&&j==st.qi?'aria-current="true" style="color:var(--pri)"':'')).join('')}</div>`).join('')}${mi('sh:ask','plus','질문 추가')}`],
+ask:()=>['질문 추가',`<textarea id="nq" rows="3" aria-label="새 질문" placeholder="예: 이때 손목은 어떻게 하나요?"></textarea><div class="wr">${COMMON.filter(t=>!F().qs.some(q=>q.t==t)).map(t=>b('qadd:'+t,t,'ch')).join('')}</div>${b('qadd:','추가','go','id="nqb" disabled')}`],
+qm:()=>{const i=+st.x,q=F().qs[i],all=multi()&&q.t.trim()&&V().files.some(f=>!f.qs.some(y=>y.t==q.t));return[`질문 ${i+1}`,`${mi('qup:'+i,'up','위로 옮기기','',i?'':'disabled')}${multi()?mi('qall:'+i,'all','모든 파일에 묻기','',all?'':'disabled'):''}${mi('qdel:'+i,'trash','삭제','d')}`]},
+deny:()=>st.mode=='AUDIO'?['마이크를 쓸 수 없습니다','<p>기기 설정에서 마이크를 허용한 뒤 다시 녹음하세요.</p>']:['카메라를 쓸 수 없습니다',`<p>기기 설정에서 직접 카메라를 허용하거나 음성만 녹음하세요.</p>${b('audio','음성만 녹음','go')}`],
+full:()=>st.mode=='AUDIO'?['녹음을 시작하지 못했습니다','<p>저장 공간이 부족하거나 다른 앱이 마이크를 쓰고 있을 수 있습니다.</p>']:['녹화를 시작하지 못했습니다',`<p>저장 공간이 부족하거나 다른 앱이 카메라를 쓰고 있을 수 있습니다. 음성만 녹음하면 계속할 수 있습니다.</p>${b('audio','음성만 녹음','go')}`],
+send:()=>{const v=V(),A=answers(v),e=v.files.filter(f=>!f.ans.length).length,n=v.files.reduce((s,f)=>s+left(f),0);return['TKMS로 보낼까요?',`<p>${multi()?`파일 ${v.files.length}개, `:''}답변 ${A.length}건, 총 ${mm(A.reduce((s,x)=>s+x.dur,0))} · ${(A.length*8.2).toFixed(1)}MB</p>${e?`<p class="wa">답변이 없는 파일이 ${e}개 있습니다.</p>`:''}${n?`<p class="wa">답변하지 않은 질문이 ${n}개 있습니다.</p>`:''}${A.some(x=>x.stt=='run')?'<p>자막은 완성되는 대로 이어서 보냅니다.</p>':''}${b('sendok',hard()?'전송 예약하기':'보내기','go')}`]},
+state:()=>{const s=V().status,nx=b('nextv','다음 인터뷰 고르기','go');return s=='전송 완료'?['전송을 마쳤습니다',nx]:s=='전송 실패'?['서버가 받지 못했습니다',`<p>답변은 기기에 그대로 있습니다. 잠시 뒤 다시 보내세요.</p>${b('sendok','지금 다시 보내기','go')}`]:hard()?['전송을 예약했습니다',`<p>답변은 기기에 저장했습니다. 연결되면 앱이 닫혀 있어도 자동으로 보냅니다.</p>${nx}`]:['보내는 중',`<div class="pr"><i class="sp"></i></div>${cond()=='ok'?'':'<p>앱을 닫아도 계속 보냅니다.</p>'}`]},
+relog:()=>['다시 로그인해 주세요',`<p>로그인 기간이 끝났습니다. 답변은 기기에 저장되어 있고, 로그인하면 바로 보낼 수 있습니다.</p>${b('relog','로그인하기','go')}`],
+queue:()=>{const L=st.ivs.filter(v=>/대기|실패/.test(v.status)||answers(v).some(x=>x.up<1));return[(NET[cond()]||['전송 현황'])[0],`<p>${hard()?'연결되면 앱이 닫혀 있어도 자동으로 보냅니다.':st.sim=='srv'?'파일 형식이나 크기를 확인한 뒤 다시 보내세요.':'앱을 닫아도 계속 보냅니다.'}</p>${/fail|flap/.test(st.sim)?'<small>앱 목록에서 밀어서 종료하면 전송이 멈출 수 있고, 앱을 다시 열면 이어집니다.</small>':''}${L.map(v=>`<div class="cd"><b>${esc(name(v))}</b><span>${badge(v)}</span>${v.status=='전송 실패'?b('see:'+v.id,'확인하기'):''}</div>`).join('')||'<p>기다리는 전송이 없습니다.</p>'}<small>기기에 보관 중: 파일 ${st.ivs.reduce((n,v)=>n+v.files.length+answers(v).length,0)}개, 412.6MB</small>${st.sim=='nosrv'?b('recheck','다시 확인','go'):''}`]},
+json:()=>['전송 데이터',`<pre>${esc(manifest(V()))}</pre>`]};
+const over=()=>(st.undo||st.msg?`<div class="toast" role="status"><span>${esc(st.undo?.m||st.msg)}</span>${st.undo?b('undo','실행 취소'):''}</div>`:'')+(st.sh?(([t,h,lock])=>`<div class="sheet" data-dim="${lock?'':1}"><div role="dialog" aria-label="${t}"><div class="sht"><h3>${t}</h3>${lock?'':ib('close','close','닫기','q')}</div>${h}</div></div>`)(SH[st.sh]()):'');
+
+/* 움직임 */
+const dest=v=>v.status=='태깅 중'?'studio':/전송/.test(v.status)?'replay':'meta';
+const say=m=>{st.msg=m;clearTimeout(say.t);say.t=setTimeout(()=>{st.msg=null;render()},3500)};
+const snap=m=>{st.undo={m,d:JSON.stringify([st.ivs,st.cur,st.fi])};clearTimeout(snap.t);snap.t=setTimeout(()=>{st.undo=null;render()},6000)};
+const setQ=(i,j)=>{st.fi=i;const f=F();st.qi=clamp(j,0,qsOf(f).length-1);const q=Q(),v=f.type=='VIDEO';Object.assign(st,{rec:'idle',cut:false,play:false,pan:null,rois:[],who:null,redo:null,a:v&&q.at!=null?q.at:0,page:!v&&q.at||1});st.b=Math.min(DUR,st.a+12000);st.pos=st.a};
+const first=f=>Math.max(0,qsOf(f).findIndex(q=>!done(f,q.t)));
+const go=k=>{if(/^(on|pause)$/.test(st.rec))save();Object.assign(st,{scr:k,sh:null,play:false,pp:false,fs:false,eq:null,all:false});if(k!='home'){st.sel=false;st.picks=[]}if(k=='studio'){const L=V().files,i=left(F())?st.fi:nextFile()??st.fi;setQ(i,first(L[i]))}else st.rec='idle';if(k=='meta'){st.pos=0;st.page=1}if(k=='replay')st.pt=0;try{history.replaceState(null,'','#'+k)}catch{}};
+const load=(t,fn)=>{st.preT=t;st.sh='prep';st.dp=0;st.after=fn};
+const openV=v=>{st.cur=v.id;st.fi=0;go(dest(v))};
+const ensure=(L,fn)=>{if(L.every(isDl))return fn();if(hard()){st.sh='need';return}load(cond()=='ok'?'파일 여는 중':'파일 받는 중',()=>{L.forEach(v=>v.files.forEach(f=>f.dl=true));fn()})};
+const autoT=v=>{if(!v.ownT)v.title=v.files[0].name.replace(/\.\w+$/,'').replace(/_/g,' ')+(v.files.length>1?` 외 ${v.files.length-1}개`:'')};
+const take=(L,t='파일 준비 중')=>load(t,()=>{if(st.sim=='empty')st.sim='ok';if(st.addTo&&V()){const v=V();v.files.push(...L);if(/전송/.test(v.status))v.status='태깅 중';autoT(v);st.fi=v.files.length-L.length}else{const v=I_(L,{});st.ivs.unshift(v);st.cur=v.id;st.fi=0}st.addTo=false;st.pk=[];go('meta')});
+const startRec=()=>{const o=find(F(),Q().t,who());st.redo??=o?.id;Object.assign(st,{rec:'on',rt:0,cut:false,pan:null,pos:st.a,play:F().type=='VIDEO',sh:null,fs:false})};
+const save=()=>{const f=F(),x=an(Q().t,who(),st.a,st.b,{page:st.page,rois:[...st.rois],dur:Math.max(1000,st.rt),mode:st.mode,stt:'run',tx:'',up:0,sp:0}),k=f.ans.findIndex(y=>y.id==st.redo);if(k>=0){x.q=f.ans[k].q;x.id=f.ans[k].id;f.ans[k]=x}else f.ans.push(x);st.op=st.fromR?x.id:st.op;st.last=x.id;st.redo=null;st.rec='done';st.play=false;st.pan=null;V().status='태깅 중'};
+const addWho=n=>{n=(n||'').trim();if(!n)return;if(!RECENT.includes(n))RECENT.unshift(n);if(!V().ee.includes(n))V().ee.push(n);st.sh=null;if(st.scr=='studio')A.whogo(n)};
+const A={
+home(){go('home')},open(i){const v=st.ivs.find(x=>x.id==i);const same=st.cur==v.id;ensure([v],()=>{const fi=same?st.fi:0;st.cur=v.id;st.fi=fi;go(dest(v))})},
+step(k){if(k==st.scr)return;const v=V();if(k=='studio'){if(!okInfo(v)){say(v.ee.length?'제목과 질문자를 입력하세요':'답변자를 먼저 고르세요');return st.scr=='meta'?0:go('meta')}if(st.scr=='meta'){v.files.forEach(f=>f.qs=f.qs.filter(q=>q.t.trim()));if(v.status=='미설정')v.status='준비됨'}}go(k)},
+sh(a){const [k,x]=a.split(':');st.sh=k;st.x=x??null;if(k=='asset'){st.pk=[];st.aq='';st.amore=false}},close(){st.sh=null;st.swap=null;if(!st.sel)st.addTo=false},
+add(){st.addTo=false;st.sh=st.shots.length?'shots':'add'},addmore(){st.addTo=true;st.sh=st.shots.length?'shots':'add'},
+pick(f){st.from=f;st.pk=[];st.sh='sys'},pkt(i){A.pka(i)},pka(i){i=+i;const k=st.pk.indexOf(i);if(st.swap)st.pk=[i];else k<0?st.pk.push(i):st.pk.splice(k,1)},
+pkok(){if(st.swap){const v=st.ivs.find(x=>x.id==st.swap),[n,t]=PF[st.pk[0]];v.files=[F_(n,t,v.files[0].qs.map(q=>[q.t]))];autoT(v);st.swap=null;st.pk=[];st.sh=null;return}take(st.pk.map(i=>F_(...PF[i])))},
+assetok(){take(st.pk.map(i=>F_(AS[i][0],AS[i][1],[],{src:'server'})))},amore(){st.amore=true},aretry(){st.sim='ok'},
+cam(t){if(st.sim=='deny'){st.sh='nocam';return}st.camt=t;st.sh='cam'},shoot(){st.shots.push([`${st.camt=='VIDEO'?'촬영영상':'촬영사진'}_${String(++uid).slice(-2)}.${st.camt=='VIDEO'?'mp4':'jpg'}`,st.camt]);st.sh='shots'},shotx(i){st.shots.splice(i,1)},shotok(){const L=st.shots.map(x=>F_(...x,[],{ori:'port'}));st.shots=[];take(L)},
+selm(){st.sel=true;st.picks=[];st.sh=null},selx(){st.sel=false;st.picks=[]},tog(i){i=+i;const k=st.picks.indexOf(i);k<0?st.picks.push(i):st.picks.splice(k,1)},
+selok(){const L=st.picks.map(i=>st.ivs.find(v=>v.id==i));ensure(L,()=>{const v=L[0];if(L.length>1){v.files=L.flatMap(x=>x.files);v.ee=v.ee.length?v.ee:L.find(x=>x.ee.length)?.ee||[];v.tags=[...new Set(L.flatMap(x=>x.tags.split(/\s+/)))].filter(Boolean).join(' ');v.status=L.some(x=>x.status=='준비됨')?'준비됨':'미설정';autoT(v);st.ivs=st.ivs.filter(x=>x==v||!L.includes(x))}st.cur=v.id;st.fi=0;go('meta')})},
+grp(k){st.grp=k;st.shut={};if(k!='person')st.sh=null},per(k){st.per=k;st.sh=null},shut(g){st.shut[g]=!st.shut[g]},qclr(){st.q=''},dlall(){st.ivs.forEach(v=>v.files.forEach(f=>f.dl=true));say('모두 받았습니다')},
+edit(){st.cur=+st.x;st.fi=0;go('meta');st.sh='info'},swap(){st.swap=+st.x;st.from='any';st.pk=[];st.sh='sys'},dl(){const v=st.ivs.find(x=>x.id==st.x);load('파일 받는 중',()=>{v.files.forEach(f=>f.dl=true);st.sh=null})},purge(){st.ivs.find(x=>x.id==st.x).files.forEach(f=>f.dl=false);st.sh=null},
+vdel(){const v=st.ivs.find(x=>x.id==st.x);snap(v.files.length>1?'인터뷰를 삭제했습니다':'파일을 삭제했습니다');st.ivs=st.ivs.filter(x=>x!=v);if(st.cur==v.id)st.cur=null;st.sh=null},undo(){[st.ivs,st.cur,st.fi]=JSON.parse(st.undo.d);st.undo=null},
+logout(){st.cur=null;go('login')},login(){st.lerr=hard()?'통신이 연결되면 로그인할 수 있습니다.':st.sim=='lock'?'아이디 또는 비밀번호가 맞지 않습니다.':null;if(st.lerr)return;if(st.sim=='sess')st.sim='ok';const k=st.back&&V()?st.back:'home';st.back=null;go(k)},pw(){st.pw=!st.pw},relog(){st.back='replay';go('login')},
+ee(p){const v=V(),k=v.ee.indexOf(p);if(k<0)v.ee.push(p);else if(answers(v).some(x=>x.ee==p))say('답변이 있는 답변자는 뺄 수 없습니다');else v.ee.splice(k,1)},whoadd(){addWho($('#nw')?.value)},whonew(p){addWho(p)},
+whogo(p){st.who=p;st.redo=null;if(st.rec=='done'){st.rec='idle';st.pos=st.a}st.sh=null},
+file(i){Object.assign(st,{fi:+i,pos:0,page:1,play:false,eq:null})},fgo(i){const s=st.scr;st.sh=null;s=='studio'?setQ(+i,first(V().files[i])):A.file(i)},
+fup(i){i=+i;const L=V().files,c=F();[L[i-1],L[i]]=[L[i],L[i-1]];autoT(V());st.fi=L.indexOf(c)},
+fout(i){snap('인터뷰에서 파일을 뺐습니다');const v=V(),[f]=v.files.splice(i,1);st.ivs.push(I_([f],{ee:[...v.ee],status:f.qs.length?'준비됨':'미설정'}));autoT(v);st.sh=null;A.file(0);if(st.scr=='studio')setQ(0,first(v.files[0]))},
+step1(d){const i=st.fi+ +d;if(!V().files[i])return;st.scr=='studio'?setQ(i,first(V().files[i])):A.file(i)},
+eq(i){st.eq=+i<0?null:+i},qat(i){const q=F().qs[i];q.at=q.at!=null?null:F().type=='VIDEO'?Math.round(st.pos/1000)*1000:st.page},qup(i){i=+i;const q=F().qs;[q[i-1],q[i]]=[q[i],q[i-1]];st.eq=i-1;st.sh=null},qall(i){const t=F().qs[i].t;V().files.forEach(f=>f.qs.some(q=>q.t==t)||f.qs.push({t,at:null}));st.sh=null;say('모든 파일에 질문을 넣었습니다')},qdel(i){snap('질문을 삭제했습니다');F().qs.splice(i,1);st.eq=null;st.sh=null},
+qadd(t){t=(t||$('#nq')?.value||'').trim();if(!t)return;const f=F();if(st.scr=='studio'&&!f.qs.length)f.qs=[...qsOf(f)];let k=f.qs.findIndex(q=>q.t==t);if(k<0)k=f.qs.push({t,at:null})-1;st.sh=null;if(st.scr=='studio')setQ(st.fi,k)},
+goq(a){const [i,j]=a.split(':').map(Number);st.sh=null;setQ(i,j)},stepq(d){d=+d;const L=V().files;if(qsOf(F())[st.qi+d])setQ(st.fi,st.qi+d);else if(L[st.fi+d])setQ(st.fi+d,d<0?99:0)},
+play(){if(!st.play&&st.pos>=DUR)st.pos=0;st.play=!st.play},skip(d){st.pos=clamp(st.pos+ +d,0,DUR)},pg(d){st.page=clamp(st.page+ +d,1,5)},
+pan(k){st.pan=st.pan==k?null:k;if(st.pan=='roi')st.play=false},seta(){st.a=Math.min(st.pos,DUR-1000);if(st.b<st.a+1000)st.b=Math.min(DUR,st.a+12000)},setb(){st.b=Math.max(st.pos,1000);if(st.a>st.b-1000)st.a=Math.max(0,st.b-12000)},nud(d){st.play=false;st.pos=clamp(st.pos+ +d,0,DUR)},rate(){const r=[.5,1,1.5,2];st.rate=r[(r.indexOf(st.rate)+1)%4]},loop(){st.loop=!st.loop},
+tool(t){st.tool=t},undoR(){st.rois.pop()},clrR(){st.rois=[]},pip(){st.pip=(st.pip+1)%3},mode(m){st.mode=m},camf(c){st.cam=c},fs(){st.fs=true;st.fsw=true},fsx(){st.fs=false},
+rec(){if(st.sim=='deny'||st.sim=='full'&&st.mode!='AUDIO'){st.sh=st.sim;return}startRec()},audio(){st.mode='AUDIO';if(st.sim=='deny'){st.sh='deny';return}startRec()},pause(){st.rec='pause';st.was=st.play;st.play=false},resume(){st.rec='on';st.play=st.was},stop(){save()},again(){st.redo=st.last;st.rec='idle';st.pos=st.a},
+next(){const f=F(),L=qsOf(f);for(let k=1;k<=L.length;k++){const j=(st.qi+k)%L.length;if(!done(f,L[j].t))return setQ(st.fi,j)}const n=nextFile();if(n!=null)setQ(n,first(V().files[n]))},review(){st.fromR=false;st.shutA=false;go('replay')},
+op(i){const o=opened();if(o?.id==i)st.shutA=true;else{st.shutA=false;st.op=+i}st.pt=0;st.pp=false},pp(){const x=opened();if(st.pt>=x.dur)st.pt=0;st.pp=!st.pp},
+redo(i){const L=V().files,fi=L.findIndex(f=>f.ans.some(x=>x.id==i)),x=L[fi].ans.find(x=>x.id==i);go('studio');setQ(fi,Math.max(0,qsOf(L[fi]).findIndex(q=>q.t==x.q)));Object.assign(st,{redo:x.id,who:x.ee,a:x.a,b:x.b||12000,pos:x.a,page:x.page,rois:[...x.rois],fromR:true})},
+del(i){snap('답변을 삭제했습니다');V().files.forEach(f=>f.ans=f.ans.filter(x=>x.id!=i));st.pp=false;st.pt=0},recq(a){const [i,j]=a.split(':').map(Number);go('studio');setQ(i,j)},
+send(){st.sh=st.sim=='sess'?'relog':V().status=='전송 대기'?'state':'send'},sendok(){V().status='전송 대기';V().sp=0;st.sh='state'},nextv(){st.cur=null;go('home')},see(i){st.cur=+i;st.fi=0;go('replay')},recheck(){A.simset('back')},
+simset(v){const old=st.sim;st.sim=v;st.bt=0;const s=st.ivs.find(x=>x.key=='sent');if(v=='srv'&&s)s.status='전송 실패';else if(old=='srv'&&s?.status=='전송 실패')s.status='전송 완료';if(v=='left'){st.shots=[['촬영사진_01.jpg','IMAGE'],['촬영영상_02.mp4','VIDEO']];go('home')}else if(old=='left')st.shots=[];if(v=='empty')go('home');if(/lock/.test(v))go('login');if(v=='stt')st.ivs.forEach(x=>answers(x).forEach(y=>{y.stt='fail';y.tx=''}));if(v=='asset'){go('home');A.sh('asset')}if(st.sh=='queue')st.sh=null},
+jump(k){if(k=='splash'||k=='login'||k=='home')return go(k);const w=V()||st.ivs.find(v=>v.key==(k=='replay'?'multi':'tank'));st.cur=w.id;w.files.forEach(f=>f.dl=true);if(k=='studio'&&!w.ee.length)w.ee=['김명장'];go(k)},
+dev(d){st.dev=d;st.all=false;st.fs=false},all(){st.all=!st.all;st.sh=null},reset(){const {dev,env}=st;clearTimeout(say.t);clearTimeout(snap.t);st=fresh();st.dev=dev;st.env=env},demo(k){D[k]()}};
+
+/* 바로 보기: 바뀐 위치와 상태를 한 번에 연다 */
+const at_=(key,scr,o={})=>{const {dev,env}=st;st=fresh();st.dev=dev;st.env=env;st.cur=st.ivs.find(v=>v.key==key)?.id??null;V()?.files.forEach(f=>f.dl=true);go(scr);Object.assign(st,o)};
+const ansAll=()=>V().files.forEach((f,i)=>f.ans=f.qs.map(q=>an(q.t,V().ee[0],i?0:15000,i?0:27000)));
+const D={view:()=>at_('','home',{sh:'view'}),sel:()=>{at_('','home');A.selm();A.tog(st.ivs[0].id);A.tog(st.ivs[3].id)},add:()=>at_('','home',{sh:'add'}),cont:()=>at_('multi','home'),card:()=>{at_('','home');A.sh('card:'+st.ivs[4].id)},left:()=>{at_('','home');A.simset('left')},shots:()=>{at_('','home');A.simset('left');A.add()},asset:()=>{at_('','home');A.sh('asset')},aerr:()=>{at_('','home');A.simset('asset')},none:()=>at_('','home',{q:'없는 파일'}),prep:()=>{at_('','home');st.pk=[0,1];A.pkok()},
+files:()=>at_('tank','meta',{sh:'files'}),more:()=>{at_('tank','meta');ansAll();st.sh='more'},mfs:()=>{at_('one','meta');A.fs()},qedit:()=>at_('tank','meta',{eq:0}),qm:()=>{at_('tank','meta',{eq:0});A.sh('qm:0')},ask:()=>at_('tank','meta',{sh:'ask'}),info:()=>at_('tank','meta',{sh:'info'}),who:()=>at_('tank','meta',{sh:'who'}),
+qs:()=>at_('tank','studio',{sh:'qs'}),whos:()=>{at_('multi','studio');setQ(0,0);st.sh='whos'},mode:()=>at_('tank','studio',{sh:'mode'}),range:()=>at_('one','studio',{pan:'range'}),roi:()=>{at_('one','studio',{pan:'roi'});st.rois=[{s:'RECT',b:[.42,.42,.24,.3]}]},sfs:()=>{at_('one','studio');A.fs()},on:()=>{at_('one','studio');startRec();st.rt=12000},paused:()=>{D.on();A.pause()},aud:()=>{at_('one','studio',{mode:'AUDIO'});startRec();st.rt=8000},ready:()=>at_('tank','studio'),done:()=>{D.on();save()},done2:()=>{at_('multi','studio');startRec();st.rt=9000;save()},cut:()=>{D.on();save();st.cut=true},copy:()=>{D.on();save();st.sim='copy'},mic:()=>at_('one','studio',{mode:'AUDIO',sim:'deny',sh:'deny'}),
+rep:()=>{at_('tank','replay');ansAll()},gap:()=>at_('multi','replay'),send:()=>at_('multi','replay',{sh:'send'}),wait:()=>{at_('multi','replay',{sim:'fail'});V().status='전송 대기'},stt:()=>{at_('multi','replay');A.simset('stt')},queue:()=>{at_('multi','replay',{sim:'fail',sh:'queue'});V().status='전송 대기'},json:()=>at_('multi','replay',{sh:'json'}),rfs:()=>{at_('multi','replay');A.fs()},acct:()=>at_('','home',{sh:'acct'})};
+
+/* 설명 */
+const NOTE={
+splash:['로그인 상태만 확인하고 바로 넘어갑니다',['지금 앱과 같습니다. 바꾼 것이 없습니다.'],[]],
+login:['지금 앱의 로그인 화면을 그대로 옮겼습니다',['와이어프레임에 없던 소개 문구를 넣었습니다.','버튼은 비밀번호 보기와 로그인 2개뿐이라 배치를 바꾸지 않았습니다.'],[]],
+home:['열거나, 새로 만들거나',['첫 화면에서 할 일은 두 가지뿐입니다. 카드를 눌러 열거나, 새 인터뷰를 만듭니다.','하단 메뉴를 없앴습니다. 인터뷰를 열기 전에는 갈 수 없는 버튼 3개가 늘 보였기 때문입니다.','iOS는 갤러리와 문서를 한 시트에서 바로 고릅니다. 한 단계가 줄어듭니다.'],
+[['보기 방식 칩 6개, 답변자별·질문자별','검색 옆 버튼 하나','view'],['여러 개 선택 아이콘','새 인터뷰 › 목록에서 묶기','sel'],['열어 둔 인터뷰 글자와 하단 메뉴','맨 위 이어서 하기','cont'],['파일 추가 › 기기 파일 › 갤러리·문서','새 인터뷰 › 갤러리·문서','add'],['카드 ⋮ 메뉴','그대로','card'],['계정','그대로','acct']]],
+meta:['답변자만 고르면 시작할 수 있습니다',['꼭 필요한 답변자를 맨 위로 올렸습니다. 지금은 미리보기와 질문을 지나 아래로 내려가야 나옵니다.','제목과 질문자는 자동으로 채워지므로 한 줄로 접었습니다. 비어 있으면 펼치라고 알립니다.','질문은 읽는 줄로 보이고, 누른 질문만 편집 도구가 열립니다.'],
+[['이전 파일, 목록, 다음 파일','그대로. 전환 줄이나 미리보기를 밀어도 넘어감',''],['앞으로, 이 파일 빼기, 파일 추가','원본 › 편집','files'],['5초 뒤로, 5초 앞으로','재생 막대 끌기, 화면 좌우 두 번 누르기, 전체 화면의 버튼','mfs'],['질문마다 위치 연결, 위로, 삭제, 모든 파일에','질문을 누르면 위치 연결, 나머지는 ⋮','qm'],['추천 질문 3개, 직접 입력','질문 추가','ask'],['제목, 질문자, 추가 정보 5개','인터뷰 정보','info'],['다른 이름 입력 칸','다른 사람','who']]],
+studio:['질문을 읽고 빨간 버튼만 누릅니다',['녹화 전 화면은 원본, 질문, 빨간 버튼 순서입니다. 폰에서도 스크롤 없이 한 화면에 들어옵니다.','녹화 방식은 한 번 정하면 거의 바꾸지 않으므로 지금 값만 보이고, 눌렀을 때 바꿉니다.','도구를 열면 질문 자리에 도구가 들어와 원본을 보면서 조작합니다.','녹화 시간은 원본을 가리지 않게 맨 위 빨간 줄로 옮겼습니다.'],
+[['이전·다음 파일, 이전·다음 질문, 질문 추가','파일 1/3 · 질문 1/1 버튼 하나. 질문을 밀면 앞뒤로 이동','qs'],['답변자 버튼, 답변자 추가','답변자 버튼 하나','whos'],['영상+음성, 음성만, 뒤 카메라, 앞 카메라','녹화 방식 버튼 하나','mode'],['구간 조절','구간 시간이 적힌 버튼','range'],['부위 표시','그대로','roi'],['잠시 멈춤, 이어서 녹화, 녹화 끝내기','그대로','on'],['다시 녹화, 추가 녹화, 다음 질문','다음 질문을 가장 크게, 나머지는 작게','done2'],['가로 전체 화면','그대로','sfs']]],
+replay:['빠진 질문까지 한 목록에서 봅니다',['답하지 않은 질문을 목록에 함께 보여줍니다. 지금은 보내기를 눌러야 개수를 알 수 있습니다.','보내기 버튼 위에 답변 수, 길이, 남은 질문을 미리 적습니다.','원래 버튼이 적은 화면이라 수는 거의 그대로입니다.'],
+[['전송 데이터 보기 아이콘','오른쪽 위 ⋮','more'],['이 파일 녹화하러 가기','답변 없는 질문을 누르면 그 질문으로 이동','gap'],['다시 녹화, 삭제','그대로',''],['보내기 전 확인','그대로','send'],['가로 전체 화면','그대로','rfs']]]};
+const NEWS=[['녹화 잠시 멈춤, 이어서 녹화','추가','맨 위 줄이 검정으로 바뀌고 시간이 멈춤','paused'],['앞·뒤 카메라 전환','개선','버튼 2개를 녹화 방식 시트로','mode'],['서버 파일 검색, 더 보기, 목록에 있음','추가','검색 목록 시트','asset'],['서버 목록 불러오기 실패, 다시 시도','추가','같은 시트 안에서 안내','aerr'],['촬영 뒤 묶지 않고 닫은 파일','개선','잠깐 뜨는 안내 대신 목록 위에 계속 표시','left'],['파일 준비 중 진행 창','추가','닫을 수 없는 창','prep'],['녹화 중단 안내','추가','전화 외에 홈으로 나간 경우도 같은 문구','cut'],['기기 사본 저장 실패 안내','추가','저장 완료 문구 아래','copy'],['마이크 권한 거부','추가','음성만 녹음할 때','mic'],['자막 실패 때 직접 입력','추가','자막 칸 위에 안내','stt'],['전송 상태 보기','추가','이미 예약한 인터뷰의 버튼','wait'],['기기 보관 용량, 강제 종료 안내','추가','전송 현황 시트','queue'],['검색 결과 없음 › 검색어 지우기','추가','목록 자리','none'],['상태 배지와 대표 색','추가','앱의 색 규칙. 빨강은 녹화와 오류에만',''],['화면 사용법 문구 제거','반영','코드에서 뺀 안내 문구는 넣지 않음','']];
+const count=(h,skip='')=>(h.replace(skip,'').match(/<button/g)||[]).length;
+const shot=(k,fn)=>{const keep=st;try{D[k]?.();return fn()}finally{st=keep;clearTimeout(snap.t)}};
+const scr=()=>S[st.scr]()+over();
+const CNT=[['인터뷰 목록 (카드와 묶음 제목 제외)',13,()=>shot('acct',()=>{st.sh=null;return count(S.home(),list())})],['준비',29,()=>shot('files',()=>{st.sh=null;return count(S.meta())})],['녹화 전',22,()=>shot('ready',()=>count(S.studio()))],['녹화 중',6,()=>shot('ready',()=>{startRec();return count(S.studio())})],['녹화 후',20,()=>shot('ready',()=>{startRec();save();return count(S.studio())})],['확인·전송',14,()=>shot('rep',()=>count(S.replay()))]];
+const more=()=>`<section class="sec"><h2>한 화면에서 누를 수 있는 것</h2><p>동영상, PDF, 이미지를 묶은 인터뷰에 파일마다 질문 1개, 답변자 1명(최근 답변자 3명)일 때 셌습니다. 지금 앱은 코드에서, 재설계는 이 와이어프레임에서 직접 셉니다.</p><div class="tw"><table><thead><tr><th>화면</th><th class="n">지금 앱</th><th class="n">재설계</th></tr></thead><tbody>${CNT.map(([n,o,f])=>`<tr><td>${n}</td><td class="n">${o}개</td><td class="n"><b>${f()}개</b></td></tr>`).join('')}</tbody></table></div></section>
+<section class="sec"><h2>코드에만 있던 화면을 넣었습니다</h2><p>기존 와이어프레임에 없지만 앱에는 이미 만들어진 것입니다.</p><div class="tw"><table><thead><tr><th>구현된 것</th><th>반영</th><th>와이어프레임에서</th><th></th></tr></thead><tbody>${NEWS.map(([a,c,d,k])=>`<tr><td>${a}</td><td>${c}</td><td>${d}</td><td>${k?b('demo:'+k,'보기'):''}</td></tr>`).join('')}</tbody></table></div></section>
+<section class="sec note"><h2>개발 전에 정할 것</h2><ul><li>하단 메뉴를 없애고 인터뷰 안의 단계 탭으로 바꿔도 되는가? 가장 큰 변화이며, 되돌려도 나머지 개선은 그대로 쓸 수 있습니다.</li><li>밀기와 두 번 누르기는 보조 수단입니다. 장갑을 낀 현장에서도 버튼만으로 모두 되는지 확인이 필요합니다.</li><li>‘파일 추가’를 ‘새 인터뷰’로 바꾼 이름이 자연스러운가?</li><li>지금 앱은 상단에 화면 이름이 보이지 않습니다. app_header.dart에서 제목 줄이 주석 처리되어 있어 ‘녹화 중’도 나오지 않습니다. 의도한 것인지 확인해 주세요.</li></ul></section>`;
+const note=k=>{const [h,L,M]=NOTE[k];return`<aside class="note"><h2>${h}</h2><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul>${M.length?`<div><h3>지금 버튼이 옮겨간 곳</h3><div class="mv">${M.map(([a,c,d])=>`<div><span>${a}</span><span>${c}</span>${d?b('demo:'+d,'보기'):'<span></span>'}</div>`).join('')}</div></div>`:''}</aside>`};
+const ALL=[['인터뷰 목록','acct',1],['새 인터뷰','add'],['목록에서 묶기','sel'],['준비','files',1],['질문 편집','qedit'],['녹화 전','ready'],['구간 조절','range'],['부위 표시','roi'],['녹화 중','on'],['일시정지','paused'],['녹화 후','done2'],['확인·전송','gap']];
+const NAV=[['splash','스플래시'],['login','로그인'],['home','인터뷰 목록'],['meta','준비'],['studio','녹화'],['replay','확인·전송']];
+let moreH=null;
+function render(){const y=$('#main .body')?.scrollTop||0,sy=$('#main .sheet>div')?.scrollTop||0,key=st.scr+st.cur+st.all,same=render.k==key,ss=render.s==st.sh;render.k=key;render.s=st.sh;
+$('#tabs').innerHTML=NAV.map(([k,n])=>b('jump:'+k,n,!st.all&&st.scr==k?'on':'')).join('');
+const o=E=>Object.entries(E).map(([k,n])=>`<option value="${k}" ${st.sim==k?'selected':''}>${n}</option>`).join('');
+$('#bar').innerHTML=[['phone','폰'],['tab','태블릿 가로'],['port','태블릿 세로']].map(([k,n])=>b('dev:'+k,n,!st.all&&st.dev==k?'on':'')).join('')+b('all','모든 화면 보기',st.all?'on':'')+b('reset','처음부터')+`<label>기기<select id="env"><option value="ios" ${st.env=='ios'?'selected':''}>iOS</option><option value="and" ${st.env=='and'?'selected':''}>Android</option></select></label><label>상황<select id="sim"><optgroup label="통신">${o(SIMN)}</optgroup><optgroup label="그 밖">${o(SIMX)}</optgroup></select></label>`;
+if(st.all)$('#main').innerHTML=`<div class="all">${ALL.map(([n,k,c])=>`<section><h3>${n}</h3><div class="dev" inert></div></section>`).join('')}</div>`,document.querySelectorAll('#main .dev').forEach((d,i)=>{const [n,k,c]=ALL[i];shot(k,()=>{if(c)st.sh=null;d.innerHTML=scr();root=d;paint();root=null;if(k=='qedit'){const q=d.querySelector('#qe'),B=d.querySelector('.body');B.scrollTop+=q.getBoundingClientRect().top-B.getBoundingClientRect().top-70}})});
+else{const L=st.fs&&canFs(),w=L||st.dev!='phone';$('#main').innerHTML=`<div class="stage ${w?'w':''}"><div class="scroll"><div class="dev ${L&&st.dev=='phone'?'land':st.dev=='phone'?'':st.dev}">${(L?land():S[st.scr]())+over()}</div></div>${note(st.scr)}</div>`}
+if(!moreH){moreH=more();$('#more').innerHTML=moreH}
+if(same&&$('#main .body'))$('#main .body').scrollTop=y;if(same&&ss&&$('#main .sheet>div'))$('#main .sheet>div').scrollTop=sy;if(!st.all)paint()}
+let root=null;const each=(s,f)=>(root||$('#main')).querySelectorAll(s).forEach(f),pc=t=>t/DUR*100+'%';
+function paint(){each('.rg',e=>{e.style.left=pc(st.a);e.style.width=pc(st.b-st.a)});each('[data-h]',e=>e.style.left=pc(st[e.dataset.h]));each('.ph',e=>e.style.left=pc(st.pos));each('.pv',e=>e.style.width=pc(st.pos));each('.ab',e=>e.textContent=mm(st.a)+'~'+mm(st.b));each('.now',e=>e.textContent=mm(st.pos)+' / '+mm(DUR));each('.rt',e=>e.textContent=mm(st.rt));each('.dp',e=>e.style.width=st.dp+'%');
+const x=st.scr=='replay'&&V()?opened():null;if(x){each('.pb',e=>e.style.width=st.pt/x.dur*100+'%');each('.pn',e=>e.textContent=mm(st.pt)+' / '+mm(x.dur))}if(V())each('.sp',e=>e.style.width=(V().sp||0)+'%');
+const p=x?Math.min(x.b,x.a+st.pt):st.pos;each('.torch',e=>e.setAttribute('transform',`translate(${Math.sin(p/900)*9} ${p/DUR*10})`))}
+
+/* 입력 */
+let sw=null,swT=0,drag=null;
+document.addEventListener('click',e=>{if(performance.now()-swT<400)return;if(e.target.dataset?.dim){A.close();return render()}const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const s=t.dataset.a,i=s.indexOf(':'),fromDoc=!t.closest('.dev');A[i<0?s:s.slice(0,i)](i<0?'':s.slice(i+1));render();const f=s.startsWith('sh:ask')?$('#nq'):s.startsWith('sh:who')?$('#nw'):[...document.querySelectorAll('[data-a]')].find(q=>q.dataset.a==s);f?.focus({preventScroll:true});if(fromDoc&&s.startsWith('demo'))$('#tabs').scrollIntoView({block:'start'})});
+document.addEventListener('dblclick',e=>{const v=e.target.closest('#main [data-dbl]');if(!v||V()&&F().type!='VIDEO')return;const r=v.getBoundingClientRect();A.skip(e.clientX<r.left+r.width/2?-5000:5000);paint()});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id=='q'){st.q=t.value;$('#main .list').innerHTML=list()}else if(t.id=='nq')$('#nqb').disabled=!t.value.trim();else if(t.id=='aq'){st.aq=t.value;const h=document.createElement('div');h.innerHTML=SH.asset()[1];$('#main .al').innerHTML=h.querySelector('.al').innerHTML}else if(d.m){V()[d.m]=t.value;if(d.m=='title')V().ownT=true}else if(d.q)F().qs[d.q].t=t.value;else if(d.tx)answers(V()).find(x=>x.id==d.tx).tx=t.value});
+document.addEventListener('change',e=>{if(e.target.id=='sim')A.simset(e.target.value);else if(e.target.id=='env')st.env=e.target.value;else return;render()});
+const xy=(el,e)=>{const r=el.getBoundingClientRect();return[clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)]};
+const shape=()=>{const [p]=drag.p,c=drag.c;return st.tool=='RECT'?{s:'RECT',b:[Math.min(p[0],c[0]),Math.min(p[1],c[1]),Math.abs(c[0]-p[0]),Math.abs(c[1]-p[1])]}:{s:st.tool,p:st.tool=='POINT'?[c]:drag.p}};
+const move=e=>{if(!drag)return;const p=xy(drag.el,e);if(drag.k=='roi'){drag.c=p;if(st.tool=='FREEHAND')drag.p.push(p);$('#main .tmp').innerHTML=roi(shape())}else{const t=p[0]*DUR;if(drag.k=='a')st.a=clamp(t,0,st.b-1000);else if(drag.k=='b')st.b=clamp(t,st.a+1000,DUR);else st.pos=t;paint()}};
+document.addEventListener('pointerdown',e=>{const v=e.target.closest('#main .view.draw'),t=e.target.closest('#main .tl');if(v){const m=v.querySelector('.media'),p=xy(m,e);drag={k:'roi',el:m,p:[p],c:p}}else if(t)drag={k:e.target.dataset.h||'pos',el:t};else{const z=e.target.closest('#main [data-swipe],#main [data-qswipe]');sw=z?{x:e.clientX,y:e.clientY,q:'qswipe'in z.dataset}:null;return}e.preventDefault();move(e)});
+document.addEventListener('pointermove',move);
+document.addEventListener('pointerup',e=>{if(drag){if(drag.k=='roi'){const s=shape();if(s.s=='RECT'?s.b[2]>.02&&s.b[3]>.02:s.s=='POINT'||s.p.length>2)st.rois.push(s)}drag=null;return render()}if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y,q=sw.q;sw=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){swT=performance.now();q?A.stepq(dx<0?1:-1):A.step1(dx<0?1:-1);render()}});
+document.addEventListener('pointercancel',()=>{drag=sw=null;render()});
+let last=performance.now();
+setInterval(()=>{const n=performance.now(),d=Math.min(1000,n-last);last=n;if(st.all)return;let r=false;
+if(st.scr=='splash'&&(st.spl=(st.spl||0)+d)>1500){st.spl=0;go('login');r=true}
+if(st.rec=='on'){st.rt+=d;if(st.sim=='call'&&st.rt>4000){save();st.cut=true;r=true}}
+if(st.play&&!drag){const w=st.pos;st.pos+=d*st.rate;if(st.scr=='studio'&&w<st.b&&st.pos>=st.b&&(st.loop||st.rec=='on')){if(st.loop)st.pos=st.a;else{st.pos=st.b;st.play=false;r=true}}else if(st.pos>=DUR){st.pos=DUR;st.play=false;r=true}}
+if(st.sh=='prep'&&(st.dp+=d/12)>=100){const f=st.after;st.sh=null;f();r=true}
+if(st.pp){const x=opened();st.pt+=d;if(st.pt>=x.dur){st.pt=x.dur;st.pp=false;r=true}}
+const slow=st.sim=='slow'?.2:1;for(const v of st.ivs){for(const x of answers(v)){if(x.up<1&&!hard()&&(x.up+=d/2000*slow)>=1){x.up=1;r=cond()!='ok'||r}if(x.up>=1&&x.stt=='run'&&!hard()&&(x.sp+=d)>1800){x.stt=st.sim=='stt'?'fail':'done';x.tx=x.stt=='fail'?'':TX;r=r||st.scr=='replay'}}
+if(v.status=='전송 대기'&&!hard()&&answers(v).every(x=>x.up>=1)&&(v.sp=(v.sp||0)+d/20*slow)>=(st.sim=='srv'?45:100)){v.status=st.sim=='srv'?'전송 실패':'전송 완료';r=true}}
+if(/back|exp/.test(st.sim)&&(st.bt=(st.bt||0)+d)>2500&&!pend()&&!st.ivs.some(v=>v.status=='전송 대기')){st.sim='ok';if(st.sh=='queue')st.sh=null;r=true}
+if(r&&!drag&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render();else if(st.play||st.pp||st.rec=='on'||/prep|state/.test(st.sh))paint()},50);
+const route=()=>{const h=location.hash.slice(1);if(S[h]&&h!=st.scr)A.jump(h);render()};
+addEventListener('hashchange',route);route();
+window.__wf={A,D,render,get st(){return st}};
+}
+</script></body></html>
