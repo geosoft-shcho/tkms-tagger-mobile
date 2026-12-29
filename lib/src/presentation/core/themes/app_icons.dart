@@ -4,4 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 abstract final class AppIcons {
   /// 녹화: 링 안의 작은 점
   static const IconData RECORD = IconData(0xE000, fontFamily: 'AppIcons');
+
+  /// 녹화 끝내기: 같은 링 안의 사각형
+  static const IconData STOP = IconData(0xE001, fontFamily: 'AppIcons');
 }

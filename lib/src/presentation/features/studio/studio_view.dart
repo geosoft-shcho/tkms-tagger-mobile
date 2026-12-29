@@ -360,7 +360,7 @@ class _StudioFooter extends StatelessWidget {
           ),
           Expanded(
             child: PrimaryButton(
-              icon: FluentIcons.stop,
+              icon: AppIcons.STOP,
               label: '녹화 끝내기',
               isRecording: true,
               onPressed: canStop ? () => _handleRecord(context, viewModel.didTapStop) : null,

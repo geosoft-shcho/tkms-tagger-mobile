@@ -43,13 +43,25 @@ def build_record():
     return pen.glyph()
 
 
+def build_stop():
+    """같은 링 안의 채운 사각형(한 변 6). TrueType 윤곽은 바깥이 시계 방향이다."""
+    pen = TTGlyphPen(None)
+    draw_circle(pen, 12, 12, 9, is_clockwise=True)
+    draw_circle(pen, 12, 12, 7, is_clockwise=False)
+    pen.moveTo((9 * UNIT, 9 * UNIT))
+    for x, y in ((9, 15), (15, 15), (15, 9)):
+        pen.lineTo((x * UNIT, y * UNIT))
+    pen.closePath()
+    return pen.glyph()
+
+
 def main():
-    glyphs = {'.notdef': TTGlyphPen(None).glyph(), 'record': build_record()}
+    glyphs = {'.notdef': TTGlyphPen(None).glyph(), 'record': build_record(), 'stop': build_stop()}
     builder = FontBuilder(EM, isTTF=True)
     builder.setupGlyphOrder(list(glyphs))
-    builder.setupCharacterMap({0xE000: 'record'})
+    builder.setupCharacterMap({0xE000: 'record', 0xE001: 'stop'})
     builder.setupGlyf(glyphs)
-    builder.setupHorizontalMetrics({'.notdef': (EM, 0), 'record': (EM, 3 * UNIT)})
+    builder.setupHorizontalMetrics({'.notdef': (EM, 0), 'record': (EM, 3 * UNIT), 'stop': (EM, 3 * UNIT)})
     builder.setupHorizontalHeader(ascent=EM, descent=0)
     builder.setupNameTable({'familyName': 'AppIcons', 'styleName': 'Regular'})
     builder.setupOS2(sTypoAscender=EM, sTypoDescender=0, usWinAscent=EM, usWinDescent=0)
