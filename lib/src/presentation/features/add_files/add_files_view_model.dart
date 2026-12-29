@@ -147,6 +147,12 @@ class AddFilesViewModel extends ChangeNotifier {
     _coordinator.go(AppStep.metadata);
   }
 
+  /// 파일은 나중에 더하기로 하고 인터뷰부터 만든다.
+  Future<void> createWithoutFiles() async {
+    await _interviewUseCases.createEmptyInterview();
+    _coordinator.go(AppStep.metadata);
+  }
+
   /// 파일이 하나인 인터뷰의 원본을 바꾼다.
   Future<void> replaceFile(String interviewId, NewFile file) async {
     final failedNames = await _interviewUseCases.replaceFile(interviewId, file);

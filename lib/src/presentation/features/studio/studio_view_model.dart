@@ -113,6 +113,13 @@ class StudioViewModel extends StepViewModel {
 
   Interview? get interview => _interviewUseCases.openInterview;
 
+  /// 파일 없이 만든 인터뷰면 false. 이때는 파일을 추가하라고만 안내하고 카메라를 열지 않는다.
+  bool get hasFile => _interviewUseCases.currentFile != null;
+
+  /// 파일이 없을 때 준비해 둔 질문
+  List<ExpectedQuestion> get draftQuestions =>
+      [for (final q in interview!.draftQuestions) if (q.text.trim().isNotEmpty) q];
+
   SourceFile get file => _interviewUseCases.currentFile!;
 
   int get fileIndex => _interviewUseCases.currentFileIndex;
@@ -212,7 +219,7 @@ class StudioViewModel extends StepViewModel {
 
   @override
   void didEnter() {
-    if (interview == null) return;
+    if (!hasFile) return;
     final redoId = coordinator.takeRedoAnnotationId();
     final requestedQuestion = coordinator.takeRequestedQuestion();
     if (redoId != null) {
@@ -742,7 +749,7 @@ class StudioViewModel extends StepViewModel {
 
   @override
   void didForeground() {
-    if (!_isPreparing) unawaited(_openRecorder());
+    if (hasFile && !_isPreparing) unawaited(_openRecorder());
   }
 
   /// 전화나 앱 전환으로 화면이 가려지면 그때까지 녹화한 것을 저장한다.

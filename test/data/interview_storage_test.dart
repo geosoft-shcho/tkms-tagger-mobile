@@ -205,4 +205,37 @@ void main() {
     expect(annotations.first['timeline'], {'start_ms': 1000, 'end_ms': 5000});
     expect(jsonDecode(jsonEncode(json)), isA<Map<String, dynamic>>());
   });
+
+  test('파일 없이 만든 인터뷰는 다시 켜도 남고, 준비한 질문은 처음 더한 파일로 옮겨진다', () async {
+    var app = await openApp();
+    await app.createEmptyInterview();
+    final id = app.openInterview!.id;
+    expect(app.openInterview!.info.title, startsWith('새 인터뷰 '));
+    await app.addQuestion('무엇을 보고 판단하나요?');
+    await app.addInterviewee('김명장');
+
+    app = await openApp();
+    app.openInterviewWithId(id);
+    expect(app.openInterview!.files, isEmpty);
+    expect((app.currentFile, app.currentFileIndex), (null, 0));
+    expect(app.currentQuestions.single.text, '무엇을 보고 판단하나요?');
+
+    await app.appendNewFiles([newFile('작업.mp4'), newFile('도면.pdf')]);
+    final interview = app.openInterview!;
+    expect(interview.files.map((f) => f.questions.length), [1, 0]);
+    expect(interview.draftQuestions, isEmpty);
+    expect(interview.info.title, '작업 외 1개');
+    expect(interview.info.interviewees, ['김명장']);
+  });
+
+  test('태그가 든 이전 저장본도 연다', () async {
+    final app = await openWithNewInterview();
+    final json = InterviewModel.toJson(app.openInterview!)..remove('draft_questions');
+    (json['info'] as Map<String, dynamic>)['tags'] = ['#6G용접'];
+    final interview = InterviewModel.toDomain(json);
+    expect(interview.files, hasLength(2));
+    expect(interview.draftQuestions, isEmpty);
+    final manifest = SessionManifestModel.toJson(interview, createdBy: 'engineer01', uploads: const []);
+    expect((manifest['metadata'] as Map<String, dynamic>).containsKey('tags'), isFalse);
+  });
 }

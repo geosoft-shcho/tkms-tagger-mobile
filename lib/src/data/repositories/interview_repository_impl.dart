@@ -211,7 +211,7 @@ class InterviewRepositoryImpl implements InterviewRepository {
         for (final file in interview.files)
           if (seenIds.add(file.id)) file,
       ];
-      if (files.isNotEmpty) recovered.add(interview.copyWith(files: files));
+      if (files.isNotEmpty || interview.files.isEmpty) recovered.add(interview.copyWith(files: files));
     }
     return recovered;
   }

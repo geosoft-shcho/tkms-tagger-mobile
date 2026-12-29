@@ -16,6 +16,7 @@ class InterviewModel {
         'interviewed_at': interview.interviewedAt?.toIso8601String(),
         'info': _infoToJson(interview.info),
         'files': [for (final file in interview.files) _fileToJson(file)],
+        'draft_questions': _questionsToJson(interview.draftQuestions),
       };
 
   static Interview toDomain(Map<String, dynamic> json) => Interview(
@@ -26,6 +27,8 @@ class InterviewModel {
         interviewedAt: DateTime.tryParse(json['interviewed_at'] as String? ?? ''),
         info: _infoToDomain(json['info'] as Map<String, dynamic>),
         files: [for (final file in _maps(json['files'])) _fileToDomain(file)],
+        // 이전 빌드의 저장본에는 없다.
+        draftQuestions: _questionsToDomain(json['draft_questions'] ?? const <Object?>[]),
       );
 
   static Map<String, dynamic> _infoToJson(InterviewInfo info) => {
@@ -58,9 +61,7 @@ class InterviewModel {
         'is_downloaded': file.isDownloaded,
         'is_captured_in_app': file.isCapturedInApp,
         'aspect_ratio': file.aspectRatio,
-        'questions': [
-          for (final q in file.questions) {'text': q.text, 'position': q.position},
-        ],
+        'questions': _questionsToJson(file.questions),
         'annotations': [for (final a in file.annotations) _annotationToJson(a)],
         'defaults': {
           'title': file.defaults.title,
@@ -81,10 +82,7 @@ class InterviewModel {
       isDownloaded: json['is_downloaded'] as bool,
       isCapturedInApp: json['is_captured_in_app'] as bool,
       aspectRatio: (json['aspect_ratio'] as num?)?.toDouble(),
-      questions: [
-        for (final q in _maps(json['questions']))
-          ExpectedQuestion(q['text'] as String, position: q['position'] as int?),
-      ],
+      questions: _questionsToDomain(json['questions']),
       annotations: [for (final a in _maps(json['annotations'])) _annotationToDomain(a)],
       defaults: FileDefaults(
         title: defaults['title'] as String,
@@ -95,6 +93,18 @@ class InterviewModel {
       ),
     );
   }
+
+  static List<Map<String, dynamic>> _questionsToJson(List<ExpectedQuestion> questions) => [
+        for (final q in questions) {'text': q.text, 'position': q.position},
+      ];
+
+  static List<ExpectedQuestion> _questionsToDomain(Object? json) => [
+        for (final q in _maps(json))
+          ExpectedQuestion(
+            q['text'] as String,
+            position: q['position'] as int?,
+          ),
+      ];
 
   static Map<String, dynamic> _annotationToJson(Annotation a) => {
         'id': a.id,

@@ -6,6 +6,7 @@ import '../../core/media/media_player.dart';
 import '../../core/media_type_icon.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/app_buttons.dart';
+import '../../core/widgets/empty_source.dart';
 import '../../core/widgets/file_switcher.dart';
 import '../../core/widgets/fullscreen_side_panel.dart';
 import '../../core/widgets/icon_action.dart';
@@ -35,7 +36,7 @@ class MetadataView extends StatelessWidget {
     }
     return OrientationGuard(
       isActive: viewModel.isActive,
-      canEnterFullscreen: viewModel.file.type == MediaType.video,
+      canEnterFullscreen: viewModel.hasFile && viewModel.file.type == MediaType.video,
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
         step: AppStep.metadata,
@@ -47,7 +48,10 @@ class MetadataView extends StatelessWidget {
   }
 
   Widget _buildBody(BuildContext context, MetadataViewModel viewModel, VoidCallback onEnterFullscreen) {
-    final source = [IntervieweePicker(viewModel), _buildSource(context, viewModel, onEnterFullscreen)];
+    final source = [
+      IntervieweePicker(viewModel),
+      if (viewModel.hasFile) _buildSource(context, viewModel, onEnterFullscreen) else _buildEmptySource(context),
+    ];
     final editors = [QuestionEditor(viewModel), _buildInfo(context, viewModel)];
     Widget column(List<Widget> children) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -67,6 +71,14 @@ class MetadataView extends StatelessWidget {
             ),
     );
   }
+
+  Widget _buildEmptySource(BuildContext context) => SurfaceCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSizes.GAP_S,
+          children: [Text('원본', style: context.typography.bodyStrong), const EmptySource()],
+        ),
+      );
 
   /// 원본 하나와 파일 전환 줄. 줄이나 미리보기를 밀면 앞뒤 파일로 넘어간다.
   Widget _buildSource(BuildContext context, MetadataViewModel viewModel, VoidCallback onEnterFullscreen) {
@@ -211,7 +223,13 @@ class MetadataView extends StatelessWidget {
 
   Widget _buildFooter(BuildContext context, MetadataViewModel viewModel) => ScreenFooter(
         notes: [Text(viewModel.startSummary, style: context.typography.caption)],
-        button: PrimaryButton(label: '인터뷰 시작', onPressed: viewModel.canStart ? viewModel.didTapStart : null),
+        button: viewModel.hasFile
+            ? PrimaryButton(label: '인터뷰 시작', onPressed: viewModel.canStart ? viewModel.didTapStart : null)
+            : PrimaryButton(
+                icon: FluentIcons.add,
+                label: '파일 추가',
+                onPressed: () => startAddFiles(context, isForOpenInterview: true),
+              ),
       );
 
   Widget _buildFullscreen(BuildContext context, MetadataViewModel viewModel, VoidCallback onExit) {

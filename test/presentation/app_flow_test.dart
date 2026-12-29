@@ -448,4 +448,47 @@ void main() {
     }
     expect(isHandledByApp, isFalse);
   });
+
+  appTest('파일 없이 인터뷰를 만들어 준비하고, 녹화 화면에서 파일을 더하면 이어서 시작한다', (app) async {
+    await app.start();
+    await app.tapText('새 인터뷰');
+    await app.tapText('파일 없이 먼저 만들기');
+    expect(app.coordinator.currentStep.value, AppStep.metadata);
+    expect(find.text('아직 파일이 없습니다').hitTestable(), findsOneWidget);
+    expect(find.text('인터뷰 시작'), findsNothing);
+    await app.tapText('김명장');
+    await app.interviewUseCases.addQuestion('무엇을 보고 판단하나요?');
+    await app.settle();
+    expect(find.text('질문 1개 · 파일을 추가하면 녹화할 수 있습니다'), findsOneWidget);
+
+    await app.tapText('녹화');
+    expect(app.coordinator.currentStep.value, AppStep.studio);
+    expect(FakeRecorder.prepareCount, 0, reason: '파일이 없으면 카메라를 열지 않는다');
+    expect(find.text('녹화 시작'), findsNothing);
+    expect(find.text('준비한 질문 1개').hitTestable(), findsOneWidget);
+
+    app.fileImport.picked = [newFile('작업.mp4')];
+    await app.tapText('파일 추가');
+    expect(find.text('파일 없이 먼저 만들기'), findsNothing);
+    await app.tapText('기기 파일');
+    await app.settle();
+    expect(app.coordinator.currentStep.value, AppStep.metadata);
+    expect(app.interviewUseCases.currentFile!.questions.single.text, '무엇을 보고 판단하나요?');
+    await app.tapText('인터뷰 시작');
+    await app.record();
+    expect(app.interviewUseCases.openInterview!.annotations, hasLength(1));
+  });
+
+  appTest('파일이 없는 인터뷰는 목록에 표시하고 파일이 있어야 하는 메뉴를 두지 않는다', (app) async {
+    await app.start();
+    await app.interviewUseCases.createEmptyInterview();
+    await app.settle();
+    expect(find.text('파일 없음'), findsOneWidget);
+    await app.tapNamed('${app.interviewUseCases.openInterview!.displayName} 메뉴');
+    expect(find.text('파일 교체'), findsNothing);
+    expect(find.text('기기에서 파일 지우기'), findsNothing);
+    await app.tapText('인터뷰를 목록에서 삭제');
+    expect(find.text('파일 없음'), findsNothing);
+    expect(find.text('인터뷰를 삭제했습니다'), findsOneWidget);
+  });
 }

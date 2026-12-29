@@ -44,6 +44,15 @@ void main() {
       await app.tapNamed('닫기');
       expect(app.tester.takeException(), isNull, reason: '걸린 조건');
       await app.tapText('초기화');
+      await app.tapText('새 인터뷰');
+      expect(app.tester.takeException(), isNull, reason: '새 인터뷰');
+      await app.tapText('파일 없이 먼저 만들기');
+      await app.interviewUseCases.addQuestion('갭이 넓어지는 시점에 토치 각도를 왜 눕혔나요?');
+      for (final step in [AppStep.metadata, AppStep.studio, AppStep.home]) {
+        app.coordinator.go(step);
+        await app.settle();
+        expect(app.tester.takeException(), isNull, reason: '파일 없는 ${step.label}');
+      }
       for (final step in [AppStep.metadata, AppStep.studio]) {
         await app.open(step);
         for (final file in app.interviewUseCases.openInterview!.files.reversed) {

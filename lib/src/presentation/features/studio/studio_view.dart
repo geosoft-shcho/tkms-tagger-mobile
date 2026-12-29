@@ -11,6 +11,7 @@ import '../../core/themes/app_theme.dart';
 import '../../core/widgets/add_question_dialog.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/app_dialog.dart';
+import '../../core/widgets/empty_source.dart';
 import '../../core/widgets/fullscreen_side_panel.dart';
 import '../../core/widgets/file_switcher.dart';
 import '../../core/widgets/icon_action.dart';
@@ -21,6 +22,7 @@ import '../../core/widgets/surface_card.dart';
 import '../../core/widgets/swipe_area.dart';
 import '../../core/widgets/waveform_view.dart';
 import '../../navigation/app_coordinator.dart';
+import '../add_files/add_files_flow.dart';
 import '../interview_edit/interview_edit_flow.dart';
 import 'file_tools.dart';
 import 'studio_dialogs.dart';
@@ -46,22 +48,30 @@ class StudioView extends StatelessWidget {
     }
     return OrientationGuard(
       isActive: viewModel.isActive,
-      canEnterFullscreen: viewModel.file.type == MediaType.video,
+      canEnterFullscreen: viewModel.hasFile && viewModel.file.type == MediaType.video,
       isLocked: viewModel.isRecording,
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
         step: AppStep.studio,
         onTapMenu: () => showInterviewMenu(context, onSelectFile: viewModel.didSelectFile),
         recordingBar: viewModel.isRecording ? _RecordingBar(viewModel) : null,
-        body: _buildBody(context, viewModel, onEnterFullscreen),
-        footer: _StudioFooter(viewModel),
+        body: viewModel.hasFile
+            ? _buildBody(context, viewModel, onEnterFullscreen)
+            : LayoutBuilder(
+                builder: (context, constraints) => _buildPanes(
+                  isWide: _isWide(context, constraints),
+                  source: const EmptySource(),
+                  question: _buildDraftQuestions(context, viewModel),
+                ),
+              ),
+        footer: viewModel.hasFile ? _StudioFooter(viewModel) : _buildAddFooter(context),
       ),
     );
   }
 
   Widget _buildBody(BuildContext context, StudioViewModel viewModel, VoidCallback onEnterFullscreen) => LayoutBuilder(
         builder: (context, constraints) {
-          final isWide = context.isPhoneLandscape || constraints.maxWidth >= AppSizes.EXPANDED_WIDTH;
+          final isWide = _isWide(context, constraints);
           // 가로로 든 폰은 높이가 낮아 전환 줄을 원본 위 대신 질문 위에 둔다.
           final switcher = viewModel.fileCount > 1 && !viewModel.isRecording ? _buildSwitcher(context, viewModel) : null;
           final isSwitcherOverSource = switcher != null && !context.isPhoneLandscape;
@@ -108,29 +118,65 @@ class StudioView extends StatelessWidget {
               _QuestionPanel(viewModel),
             ],
           );
-          final padding = EdgeInsets.symmetric(
-            horizontal: AppSizes.SCREEN_PADDING,
-            vertical: isWide ? AppSizes.GAP_M : AppSizes.GAP_S,
-          );
-          if (!isWide) {
-            return SingleChildScrollView(
-              padding: padding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSizes.GAP_S,
-                children: [source, question],
-              ),
-            );
-          }
-          // 태블릿과 폰을 가로로 들면 원본과 질문을 나란히 두고 따로 스크롤한다.
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(flex: 3, child: SingleChildScrollView(padding: padding, child: source)),
-              Expanded(flex: 2, child: SingleChildScrollView(padding: padding, child: question)),
-            ],
-          );
+          return _buildPanes(isWide: isWide, source: source, question: question);
         },
+      );
+
+  static bool _isWide(BuildContext context, BoxConstraints constraints) =>
+      context.isPhoneLandscape || constraints.maxWidth >= AppSizes.EXPANDED_WIDTH;
+
+  /// 태블릿과 폰을 가로로 들면 원본과 질문을 나란히 두고 따로 스크롤한다.
+  Widget _buildPanes({required bool isWide, required Widget source, required Widget question}) {
+    final padding = EdgeInsets.symmetric(
+      horizontal: AppSizes.SCREEN_PADDING,
+      vertical: isWide ? AppSizes.GAP_M : AppSizes.GAP_S,
+    );
+    if (!isWide) {
+      return SingleChildScrollView(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSizes.GAP_S,
+          children: [source, question],
+        ),
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 3, child: SingleChildScrollView(padding: padding, child: source)),
+        Expanded(flex: 2, child: SingleChildScrollView(padding: padding, child: question)),
+      ],
+    );
+  }
+
+  /// 파일이 없을 때 질문 자리. 고치는 일은 준비 화면에서 한다.
+  Widget _buildDraftQuestions(BuildContext context, StudioViewModel viewModel) {
+    final questions = viewModel.draftQuestions;
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.GAP_S,
+        children: [
+          Text(
+            questions.isEmpty ? '준비한 질문이 없습니다' : '준비한 질문 ${questions.length}개',
+            style: context.typography.caption,
+          ),
+          for (final (index, question) in questions.indexed) ...[
+            Text('${index + 1}. ${question.text}', style: context.typography.bodyStrong),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAddFooter(BuildContext context) => ScreenFooter(
+        notes: [Text('파일을 추가하면 녹화할 수 있습니다', style: context.typography.caption)],
+        button: PrimaryButton(
+          icon: FluentIcons.add,
+          label: '파일 추가',
+          onPressed: () => startAddFiles(context, isForOpenInterview: true),
+        ),
       );
 
   Widget _buildSwitcher(BuildContext context, StudioViewModel viewModel) {
@@ -368,7 +414,10 @@ class _QuestionPanel extends StatelessWidget {
     if (choice == null || !context.mounted) return;
     final fileId = choice.fileId;
     if (fileId != null) return viewModel.didSelectQuestion(fileId, choice.index);
-    final question = await showAppDialog<String>(context, (_) => AddQuestionDialog(file: viewModel.file));
+    final question = await showAppDialog<String>(
+      context,
+      (_) => AddQuestionDialog(questions: viewModel.file.questions),
+    );
     if (question != null) await viewModel.didAddQuestion(question);
   }
 }

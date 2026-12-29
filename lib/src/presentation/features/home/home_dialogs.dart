@@ -98,7 +98,7 @@ class CardMenuDialog extends StatelessWidget {
           label: '인터뷰 정보 수정',
           onPressed: () => close(CardMenuChoice.editInfo),
         ),
-        if (!interview.hasMultipleFiles)
+        if (interview.files.length == 1)
           MenuButton(
             icon: FluentIcons.switch_widget,
             label: '파일 교체',
@@ -110,21 +110,23 @@ class CardMenuDialog extends StatelessWidget {
             label: '기기에 받아 두기',
             onPressed: viewModel.condition.isBlocked ? null : () => close(CardMenuChoice.download),
           ),
-        MenuButton(
-          icon: FluentIcons.erase_tool,
-          label: '기기에서 파일 지우기',
-          onPressed: viewModel.canPurge(interview) ? () => close(CardMenuChoice.purge) : null,
-        ),
-        Text(
-          !interview.isDownloaded
-              ? '기기에 없는 파일이 있습니다. 열면 서버에서 받습니다.'
-              : (isSent ? '서버에 있으므로 다시 받을 수 있습니다.' : '전송이 끝난 뒤에만 지울 수 있습니다.'),
-          style: context.typography.caption,
-        ),
+        if (interview.files.isNotEmpty) ...[
+          MenuButton(
+            icon: FluentIcons.erase_tool,
+            label: '기기에서 파일 지우기',
+            onPressed: viewModel.canPurge(interview) ? () => close(CardMenuChoice.purge) : null,
+          ),
+          Text(
+            !interview.isDownloaded
+                ? '기기에 없는 파일이 있습니다. 열면 서버에서 받습니다.'
+                : (isSent ? '서버에 있으므로 다시 받을 수 있습니다.' : '전송이 끝난 뒤에만 지울 수 있습니다.'),
+            style: context.typography.caption,
+          ),
+        ],
         Container(height: AppSizes.BORDER, color: context.palette.line),
         MenuButton(
           icon: FluentIcons.delete,
-          label: interview.hasMultipleFiles ? '인터뷰를 목록에서 삭제' : '목록에서 삭제',
+          label: interview.files.length == 1 ? '목록에서 삭제' : '인터뷰를 목록에서 삭제',
           onPressed: () => close(CardMenuChoice.delete),
         ),
       ],

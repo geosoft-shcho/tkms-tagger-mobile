@@ -76,10 +76,17 @@ class InterviewUseCases with Observable {
 
   SourceFile? get currentFile {
     final interview = openInterview;
-    return interview?.findFile(_fileId) ?? interview?.files.first;
+    return interview?.findFile(_fileId) ?? interview?.files.firstOrNull;
   }
 
-  int get currentFileIndex => openInterview?.files.indexOf(currentFile!) ?? 0;
+  int get currentFileIndex {
+    final file = currentFile;
+    return file == null ? 0 : openInterview!.files.indexOf(file);
+  }
+
+  /// 준비 화면에서 고치는 질문. 파일이 없으면 인터뷰에 적어 둔 질문이다.
+  List<ExpectedQuestion> get currentQuestions =>
+      currentFile?.questions ?? openInterview?.draftQuestions ?? const [];
 
   /// 실행 취소할 수 있는 마지막 작업의 안내 문구
   String? get undoMessage => _undo?.message;
@@ -144,6 +151,23 @@ class InterviewUseCases with Observable {
     return failedNames;
   }
 
+  /// 파일 없이 인터뷰를 먼저 만들어 연다. 제목은 첫 파일을 더할 때 파일 이름으로 바뀐다.
+  Future<void> createEmptyInterview() async {
+    final now = _now();
+    final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final id = _nextId('S');
+    _openId = id;
+    _fileId = null;
+    await _apply(saved: [
+      Interview(
+        id: id,
+        info: InterviewInfo(title: '새 인터뷰 ${now.month}월 ${now.day}일 $time', interviewer: _interviewerName),
+        files: const [],
+        preparedAt: now,
+      ),
+    ]);
+  }
+
   /// 열어 둔 인터뷰에 새 파일을 추가하고 추가한 첫 파일로 넘어간다.
   Future<List<String>> appendNewFiles(
     List<NewFile> contents, {
@@ -187,7 +211,10 @@ class InterviewUseCases with Observable {
     _fileId = files.first.id;
     await _apply(saved: [
       _withAutoTitle(target.copyWith(
-        files: [...target.files, ...files],
+        files: target.files.isEmpty
+            ? [files.first.copyWith(questions: target.draftQuestions), ...files.skip(1)]
+            : [...target.files, ...files],
+        draftQuestions: const [],
         status: target.status.isSending ? InterviewStatus.tagging : target.status,
       )),
     ]);
@@ -245,7 +272,7 @@ class InterviewUseCases with Observable {
   Future<void> deleteInterview(String id) async {
     final interview = findInterview(id)!;
     final undo = _Undo(
-      interview.hasMultipleFiles ? '인터뷰를 삭제했습니다' : '파일을 삭제했습니다',
+      interview.files.length == 1 ? '파일을 삭제했습니다' : '인터뷰를 삭제했습니다',
       [interview],
       const [],
       _openId,
@@ -334,7 +361,7 @@ class InterviewUseCases with Observable {
 
   Future<void> removeQuestion(int index) => _editQuestions(
         (questions) => [...questions]..removeAt(index),
-        undo: _Undo('질문을 삭제했습니다', [openInterview!], const [], _openId, currentFile!.id),
+        undo: _Undo('질문을 삭제했습니다', [openInterview!], const [], _openId, currentFile?.id),
       );
 
   Future<void> moveQuestionUp(int index) =>
@@ -536,9 +563,14 @@ class InterviewUseCases with Observable {
     List<ExpectedQuestion> Function(List<ExpectedQuestion> questions) edit, {
     _Undo? undo,
   }) {
-    final file = currentFile!;
+    final interview = openInterview!, file = currentFile;
+    final questions = edit(currentQuestions);
     return _apply(
-      saved: [openInterview!.replaceFile(file.copyWith(questions: edit(file.questions)))],
+      saved: [
+        file == null
+            ? interview.copyWith(draftQuestions: questions)
+            : interview.replaceFile(file.copyWith(questions: questions)),
+      ],
       undo: undo,
     );
   }

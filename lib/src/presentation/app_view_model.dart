@@ -120,6 +120,8 @@ class AppViewModel extends ChangeNotifier {
       _coordinator.go(AppStep.home);
       return;
     }
+    // 파일이 없으면 녹화 화면이 파일 추가를 안내한다.
+    if (step == AppStep.studio && interview!.files.isEmpty) return _coordinator.go(step);
     if (step == AppStep.studio && !interview!.info.isComplete) {
       showMessage(interview.info.interviewees.isEmpty ? '답변자를 먼저 고르세요' : '제목과 질문자를 입력하세요');
       _coordinator.go(AppStep.metadata);

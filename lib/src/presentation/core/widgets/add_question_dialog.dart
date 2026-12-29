@@ -10,10 +10,10 @@ import 'bound_text_box.dart';
 class AddQuestionDialog extends StatefulWidget {
   static const List<String> COMMON_QUESTIONS = ['왜 그렇게 하셨나요?', '무엇을 보고 판단하나요?', '초보자가 자주 하는 실수는?'];
 
-  /// 질문을 추가할 파일. 이미 있는 질문은 권하지 않는다.
-  final SourceFile file;
+  /// 이미 있는 질문. 다시 권하지 않는다.
+  final List<ExpectedQuestion> questions;
 
-  const AddQuestionDialog({super.key, required this.file});
+  const AddQuestionDialog({super.key, required this.questions});
 
   @override
   State<AddQuestionDialog> createState() => _AddQuestionDialogState();
@@ -44,7 +44,7 @@ class _AddQuestionDialogState extends State<AddQuestionDialog> {
             runSpacing: AppSizes.GAP_S,
             children: [
               for (final text in AddQuestionDialog.COMMON_QUESTIONS)
-                if (!widget.file.questions.any((q) => q.text == text))
+                if (!widget.questions.any((q) => q.text == text))
                   ChoiceButton(label: text, onPressed: () => Navigator.of(context).pop(text)),
             ],
           ),

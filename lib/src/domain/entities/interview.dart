@@ -65,11 +65,14 @@ class InterviewInfo {
       );
 }
 
-/// 인터뷰 하나는 파일 1개 이상을 묶는다. [files]의 순서가 묻는 순서다.
+/// 인터뷰 하나는 파일 여러 개를 묶는다. [files]의 순서가 묻는 순서다. 파일 없이 만들어 나중에 더할 수도 있다.
 class Interview {
   final String id;
   final InterviewInfo info;
   final List<SourceFile> files;
+
+  /// 파일이 없을 때 준비한 질문. 첫 파일을 더하면 그 파일로 옮기고 비운다.
+  final List<ExpectedQuestion> draftQuestions;
   final InterviewStatus status;
   final DateTime preparedAt;
   final DateTime? interviewedAt;
@@ -82,6 +85,7 @@ class Interview {
     required this.info,
     required this.files,
     required this.preparedAt,
+    this.draftQuestions = const [],
     this.status = InterviewStatus.unset,
     this.interviewedAt,
     this.revision = 0,
@@ -104,7 +108,7 @@ class Interview {
   int get remainingQuestionCount => files.fold(0, (sum, f) => sum + f.remainingQuestionCount);
 
   /// 카드와 화면에 보이는 이름. 파일이 하나면 파일명을 쓴다.
-  String get displayName => hasMultipleFiles ? info.title : files.first.name;
+  String get displayName => files.length == 1 ? files.first.name : info.title;
 
   /// `동영상 1, PDF 1, 이미지 1`
   String get typeSummary => [
@@ -128,6 +132,7 @@ class Interview {
   Interview copyWith({
     InterviewInfo? info,
     List<SourceFile>? files,
+    List<ExpectedQuestion>? draftQuestions,
     InterviewStatus? status,
     DateTime? interviewedAt,
     int? revision,
@@ -136,6 +141,7 @@ class Interview {
         id: id,
         info: info ?? this.info,
         files: files ?? this.files,
+        draftQuestions: draftQuestions ?? this.draftQuestions,
         preparedAt: preparedAt,
         status: status ?? this.status,
         interviewedAt: interviewedAt ?? this.interviewedAt,

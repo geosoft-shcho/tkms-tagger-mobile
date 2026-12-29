@@ -12,7 +12,7 @@ import 'metadata_view_model.dart';
 
 enum _QuestionChoice { moveUp, askInAllFiles, remove }
 
-/// 지금 파일의 예상 질문. 누른 질문만 펼쳐서 고친다.
+/// 지금 파일의 예상 질문. 파일이 없으면 첫 파일에 물을 질문이다. 누른 질문만 펼쳐서 고친다.
 class QuestionEditor extends StatelessWidget {
   final MetadataViewModel viewModel;
 
@@ -20,7 +20,7 @@ class QuestionEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final file = viewModel.file;
+    final questions = viewModel.questions;
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -33,8 +33,8 @@ class QuestionEditor extends StatelessWidget {
               children: [TextSpan(text: '선택', style: context.typography.caption)],
             ),
           ),
-          if (file.questions.isEmpty) Text('질문 없이 시작하면 자유롭게 설명을 듣습니다', style: context.typography.caption),
-          for (final (index, question) in file.questions.indexed) ...[
+          if (questions.isEmpty) Text('질문 없이 시작하면 자유롭게 설명을 듣습니다', style: context.typography.caption),
+          for (final (index, question) in questions.indexed) ...[
             if (index > 0) Container(height: AppSizes.BORDER, color: context.palette.line),
             if (index == viewModel.editingIndex)
               _buildEditing(context, index, question)
@@ -57,7 +57,7 @@ class QuestionEditor extends StatelessWidget {
         spacing: AppSizes.GAP_S,
         children: [
           BoundTextBox(
-            key: ValueKey('question-${viewModel.file.id}-$index'),
+            key: ValueKey('question-${viewModel.hasFile ? viewModel.file.id : viewModel.interview!.id}-$index'),
             value: question.text,
             onChanged: (text) => viewModel.didEditQuestion(index, text),
             semanticsLabel: '질문 ${index + 1}',
@@ -68,7 +68,7 @@ class QuestionEditor extends StatelessWidget {
             spacing: AppSizes.GAP_S,
             children: [
               Expanded(
-                child: viewModel.file.type == MediaType.image
+                child: !viewModel.hasFile || viewModel.file.type == MediaType.image
                     ? const SizedBox.shrink()
                     : ChoiceButton(
                         icon: FluentIcons.clock,
@@ -91,7 +91,7 @@ class QuestionEditor extends StatelessWidget {
       );
 
   Future<void> _handleAdd(BuildContext context) async {
-    final text = await showAppDialog<String>(context, (_) => AddQuestionDialog(file: viewModel.file));
+    final text = await showAppDialog<String>(context, (_) => AddQuestionDialog(questions: viewModel.questions));
     if (text != null) await viewModel.didTapAddQuestion(text);
   }
 

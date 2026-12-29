@@ -181,7 +181,7 @@ class InterviewTable extends StatelessWidget {
   }
 }
 
-/// 첫 파일의 형식과 이름. 여러 개를 묶었으면 파일 수를 붙인다.
+/// 첫 파일의 형식과 이름. 여러 개를 묶었으면 파일 수를 붙이고, 파일이 없으면 더할 자리를 보인다.
 class _NameCell extends StatelessWidget {
   final Interview interview;
   final String detail;
@@ -225,7 +225,7 @@ class _NameCell extends StatelessWidget {
             color: context.palette.primarySoft,
             borderRadius: BorderRadius.circular(AppSizes.RADIUS_S),
           ),
-          child: Icon(interview.files.first.type.icon, size: AppSizes.ICON_S, color: context.palette.primary),
+          child: Icon(interview.files.firstOrNull?.type.icon ?? FluentIcons.page_add, size: AppSizes.ICON_S, color: context.palette.primary),
         ),
         if (interview.hasMultipleFiles)
           Positioned(

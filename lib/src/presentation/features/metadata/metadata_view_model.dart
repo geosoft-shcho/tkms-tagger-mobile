@@ -40,7 +40,12 @@ class MetadataViewModel extends StepViewModel {
 
   Interview? get interview => _interviewUseCases.openInterview;
 
+  /// 파일 없이 만든 인터뷰면 false. 이때는 [file]을 읽지 않는다.
+  bool get hasFile => _interviewUseCases.currentFile != null;
+
   SourceFile get file => _interviewUseCases.currentFile!;
+
+  List<ExpectedQuestion> get questions => _interviewUseCases.currentQuestions;
 
   int get fileIndex => _interviewUseCases.currentFileIndex;
 
@@ -64,6 +69,10 @@ class MetadataViewModel extends StepViewModel {
   /// `질문 3개 · 1번 1, 2번 1, 3번 1`
   String get startSummary {
     final interview = this.interview!;
+    if (!hasFile) {
+      final count = questions.where((q) => q.text.trim().isNotEmpty).length;
+      return '${count == 0 ? '' : '질문 $count개 · '}파일을 추가하면 녹화할 수 있습니다';
+    }
     final counts = [
       for (final file in interview.files) file.questions.where((q) => q.text.trim().isNotEmpty).length,
     ];
@@ -107,17 +116,17 @@ class MetadataViewModel extends StepViewModel {
   /// 지금 파일이 바뀌면 미리보기를 처음 위치에서 다시 연다.
   void _syncPreview() {
     if (interview == null) return;
-    final current = file;
-    final key = '${current.id}-${current.isDownloaded}';
+    final current = _interviewUseCases.currentFile;
+    final key = current == null ? interview!.id : '${current.id}-${current.isDownloaded}';
     if (_previewKey == key) return;
     _previewKey = key;
-    if (_pagedFileId != current.id) {
+    if (current != null && _pagedFileId != current.id) {
       _pagedFileId = current.id;
       _page = _pageCount = 1;
     }
     _isZoomed = false;
     _editingIndex = null;
-    if (current.type != MediaType.video || !current.isDownloaded) {
+    if (current == null || current.type != MediaType.video || !current.isDownloaded) {
       unawaited(slot.close());
       return;
     }

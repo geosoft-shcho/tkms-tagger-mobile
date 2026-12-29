@@ -12,7 +12,7 @@ import '../../core/widgets/progress_line.dart';
 import 'add_files_view_model.dart';
 import 'asset_picker_dialog.dart';
 
-enum _AddChoice { pick, gallery, documents, photo, video, server, confirm }
+enum _AddChoice { pick, gallery, documents, photo, video, server, confirm, withoutFiles }
 
 /// `새 인터뷰`나 `파일 추가`를 눌렀을 때의 대화상자 흐름. 목록과 인터뷰 준비 화면이 함께 쓴다.
 Future<void> startAddFiles(BuildContext context, {bool isForOpenInterview = false}) async {
@@ -44,6 +44,8 @@ Future<void> startAddFiles(BuildContext context, {bool isForOpenInterview = fals
         );
         if (isConfirmed != true || !context.mounted) return;
         return _runWithProgress(context, () => viewModel.addAssets(isForOpenInterview: isForOpenInterview));
+      case _AddChoice.withoutFiles:
+        return viewModel.createWithoutFiles();
       case _AddChoice.confirm:
         return _runWithProgress(
           context,
@@ -128,6 +130,12 @@ class _AddDialog extends StatelessWidget {
               for (var i = start; i < start + columnCount; i++)
                 if (i < tiles.length) _buildTile(context, tiles[i]) else const SizedBox.shrink(),
             ],
+          ),
+        if (!isForOpenInterview)
+          MenuButton(
+            icon: FluentIcons.page_add,
+            label: '파일 없이 먼저 만들기',
+            onPressed: () => Navigator.of(context).pop(_AddChoice.withoutFiles),
           ),
       ],
     );

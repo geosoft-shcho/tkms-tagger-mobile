@@ -67,8 +67,9 @@ class HomeViewModel extends StepViewModel {
   int get suggestedDownloadCount =>
       condition.isWeak ? _interviewUseCases.interviews.where((i) => !i.isDownloaded).length : 0;
 
-  /// `서버 · 기기에 있음`. 보관 여부는 통신에 문제가 있을 때만 알린다.
+  /// `파일 없음`, `서버 · 기기에 있음`. 보관 여부는 통신에 문제가 있을 때만 알린다.
   String storageTextOf(Interview interview) => [
+        if (interview.files.isEmpty) '파일 없음',
         if (interview.hasServerFile) '서버',
         if (interview.hasServerFile && condition != NetCondition.normal)
           interview.isDownloaded

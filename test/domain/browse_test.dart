@@ -69,4 +69,10 @@ void main() {
     expect(found({}, query: '정명장'), 3);
     expect(found({}, query: '없는 단어'), 0);
   });
+
+  test('파일이 없는 인터뷰는 형식 미지정으로 찾는다', () {
+    final empty = interviews.first.copyWith(files: const []);
+    const filter = InterviewFilter(valuesByField: {FilterField.type: {InterviewFilter.UNASSIGNED}});
+    expect(browse.find([...interviews.skip(1), empty], filter, now: now).single.id, empty.id);
+  });
 }
