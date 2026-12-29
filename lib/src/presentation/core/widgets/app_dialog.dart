@@ -11,10 +11,13 @@ class AppDialog extends StatelessWidget {
   final String title;
   final List<Widget> children;
 
+  /// 내용을 스크롤해도 아래에 남는 버튼
+  final Widget? footer;
+
   /// 도중에 닫을 수 없으면 닫기 아이콘을 두지 않는다.
   final bool isClosable;
 
-  const AppDialog({super.key, required this.title, required this.children, this.isClosable = true});
+  const AppDialog({super.key, required this.title, required this.children, this.footer, this.isClosable = true});
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +60,7 @@ class AppDialog extends StatelessWidget {
                   ),
                 ),
               ),
+              ?footer,
             ],
           ),
         ),

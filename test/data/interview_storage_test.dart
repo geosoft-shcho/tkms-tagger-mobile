@@ -110,22 +110,6 @@ void main() {
     expect((await openApp()).findInterview(id), isNotNull);
   });
 
-  test('파일을 다른 인터뷰로 옮기면 원본도 함께 가고 원래 인터뷰는 사라진다', () async {
-    final app = await openApp();
-    await app.createInterview([newFile('첫째.mp4')]);
-    final firstId = app.openInterview!.id;
-    await app.createInterview([newFile('둘째.pdf')]);
-    final secondId = app.openInterview!.id;
-    await app.mergeInterviews([firstId, secondId]);
-
-    final merged = app.openInterview!;
-    expect(merged.files.map((f) => f.name), ['첫째.mp4', '둘째.pdf']);
-    expect([app.findInterview(firstId), app.findInterview(secondId)], [null, null]);
-    for (final file in (await openApp()).findInterview(merged.id)!.files) {
-      expect(File(app.sourcePath(file, interviewId: merged.id)).existsSync(), isTrue);
-    }
-  });
-
   test('파일 순서 바꾸기, 빼기, 실행 취소', () async {
     final app = await openWithNewInterview();
     final id = app.openInterview!.id;

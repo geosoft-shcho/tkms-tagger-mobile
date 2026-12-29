@@ -16,9 +16,6 @@ import 'transfer_dialog.dart';
 class ScreenFrame extends StatelessWidget {
   final AppStep step;
 
-  /// 목록에서 화면 이름 대신 보여줄 제목(고르는 중)
-  final String? title;
-
   /// 인터뷰 화면의 오른쪽 위 메뉴
   final VoidCallback? onTapMenu;
   final Widget body;
@@ -27,18 +24,13 @@ class ScreenFrame extends StatelessWidget {
   /// 녹화 중에 상단과 탭 대신 보여줄 줄. 있으면 다른 곳으로 갈 수 없다.
   final Widget? recordingBar;
 
-  /// 뒤로 가기를 화면이 먼저 처리했으면 true
-  final bool Function()? onBack;
-
   const ScreenFrame({
     super.key,
     required this.step,
     required this.body,
-    this.title,
     this.onTapMenu,
     this.footer,
     this.recordingBar,
-    this.onBack,
   });
 
   @override
@@ -46,9 +38,9 @@ class ScreenFrame extends StatelessWidget {
     final viewModel = context.watch<AppViewModel>();
     final isTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
-      canPop: step == AppStep.home && onBack == null,
+      canPop: step == AppStep.home,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || recordingBar != null || (onBack?.call() ?? false)) return;
+        if (didPop || recordingBar != null) return;
         viewModel.didTapBack();
       },
       child: ColoredBox(
@@ -100,7 +92,7 @@ class ScreenFrame extends StatelessWidget {
   List<Widget> _buildHeader(BuildContext context, AppViewModel viewModel) => step == AppStep.home
       ? [
           AppHeader(
-            title: title ?? step.label,
+            title: step.label,
             userName: viewModel.user?.name ?? '',
             onTapAccount: () => showAppDialog<void>(context, (_) => const AccountDialog()),
           ),

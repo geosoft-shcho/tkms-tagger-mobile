@@ -8,7 +8,6 @@ import '../domain/entities/upload.dart';
 import '../domain/entities/user.dart';
 import '../domain/repositories/interview_repository.dart';
 import '../domain/use_cases/auth_use_cases.dart';
-import '../domain/use_cases/file_import_use_cases.dart';
 import '../domain/use_cases/interview_use_cases.dart';
 import '../domain/use_cases/network_use_cases.dart';
 import '../domain/use_cases/session_use_cases.dart';
@@ -22,7 +21,6 @@ class AppViewModel extends ChangeNotifier {
 
   final AuthUseCases _authUseCases;
   final InterviewUseCases _interviewUseCases;
-  final FileImportUseCases _fileImportUseCases;
   final TransferUseCases _transferUseCases;
   final NetworkUseCases _networkUseCases;
   final SessionUseCases _sessionUseCases;
@@ -37,7 +35,6 @@ class AppViewModel extends ChangeNotifier {
   AppViewModel(
     this._authUseCases,
     this._interviewUseCases,
-    this._fileImportUseCases,
     this._transferUseCases,
     this._networkUseCases,
     this._sessionUseCases,
@@ -148,9 +145,7 @@ class AppViewModel extends ChangeNotifier {
   }
 
   Future<void> _syncSession() async {
-    if (!await _sessionUseCases.sync(user)) return;
-    final captureCount = _fileImportUseCases.captures.length;
-    if (captureCount > 0) showMessage('촬영한 파일 $captureCount개가 남아 있습니다. 파일 추가에서 이어서 묶으세요.');
+    await _sessionUseCases.sync(user);
   }
 
   void _handleInterviewChange() {

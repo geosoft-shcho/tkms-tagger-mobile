@@ -13,9 +13,9 @@ import 'home_view_model.dart';
 
 /// 받지 않은 서버 파일을 모두 받은 뒤 true를 돌려준다.
 class DownloadDialog extends StatefulWidget {
-  final List<Interview> interviews;
+  final Interview interview;
 
-  const DownloadDialog({super.key, required this.interviews});
+  const DownloadDialog({super.key, required this.interview});
 
   @override
   State<DownloadDialog> createState() => _DownloadDialogState();
@@ -33,9 +33,7 @@ class _DownloadDialogState extends State<DownloadDialog> {
   Future<void> _download() async {
     final viewModel = context.read<HomeViewModel>();
     try {
-      for (final interview in widget.interviews) {
-        await viewModel.didTapDownload(interview.id);
-      }
+      await viewModel.didTapDownload(widget.interview.id);
       if (mounted) Navigator.of(context).pop(true);
     } on Exception {
       if (mounted) setState(() => _hasFailed = true);
@@ -45,19 +43,15 @@ class _DownloadDialogState extends State<DownloadDialog> {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<HomeViewModel>();
-    final interviews = [
-      for (final interview in widget.interviews) viewModel.findInterview(interview.id) ?? interview,
-    ];
-    final files = [for (final interview in interviews) ...interview.files];
+    final interview = viewModel.findInterview(widget.interview.id) ?? widget.interview;
+    final files = interview.files;
     final doneCount = files.where((f) => f.isDownloaded).length;
-    final progress =
-        interviews.fold(0.0, (sum, i) => sum + viewModel.downloadProgressOf(i) * i.files.length) / files.length;
     final isNormal = viewModel.condition == NetCondition.normal;
     final order = files.length > 1 ? ' ${(doneCount + 1).clamp(1, files.length)}/${files.length}' : '';
     return AppDialog(
       title: '${isNormal ? '파일 여는 중' : '파일 받는 중'}$order',
       children: [
-        ProgressLine(progress),
+        ProgressLine(viewModel.downloadProgressOf(interview)),
         if (_hasFailed) const Text('서버에서 파일을 받지 못했습니다. 잠시 뒤 다시 열어 주세요.'),
         if (!isNormal) const Text('받아 두면 통신이 끊겨도 열 수 있습니다.'),
       ],
@@ -77,7 +71,7 @@ class NeedConnectionDialog extends StatelessWidget {
 
 enum CardMenuChoice { editInfo, replaceFile, download, purge, delete }
 
-/// 카드 `[⋮]` 메뉴. 인터뷰 전체에 적용한다.
+/// 목록 한 줄의 `[⋮]` 메뉴. 인터뷰 전체에 적용한다.
 class CardMenuDialog extends StatelessWidget {
   final Interview interview;
 
@@ -108,7 +102,7 @@ class CardMenuDialog extends StatelessWidget {
           MenuButton(
             icon: FluentIcons.switch_widget,
             label: '파일 교체',
-            onPressed: interview.canRegroup ? () => close(CardMenuChoice.replaceFile) : null,
+            onPressed: interview.canReplaceFile ? () => close(CardMenuChoice.replaceFile) : null,
           ),
         if (!interview.isDownloaded)
           MenuButton(

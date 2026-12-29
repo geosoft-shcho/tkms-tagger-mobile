@@ -151,7 +151,7 @@ class InterviewUseCases with Observable {
   }) async {
     final target = openInterview!;
     final (files, failedNames) = await _import(target.id, contents, onProgress);
-    if (files.isNotEmpty) await _append(files, removedIds: const []);
+    if (files.isNotEmpty) await _append(files);
     return failedNames;
   }
 
@@ -168,7 +168,7 @@ class InterviewUseCases with Observable {
   }
 
   /// 열어 둔 인터뷰에 서버 에셋을 더하고 더한 첫 파일로 넘어간다.
-  Future<void> appendAssets(List<Asset> assets) => _append(_filesOf(assets), removedIds: const []);
+  Future<void> appendAssets(List<Asset> assets) => _append(_filesOf(assets));
 
   List<SourceFile> _filesOf(List<Asset> assets) => [
         for (final asset in assets)
@@ -182,29 +182,7 @@ class InterviewUseCases with Observable {
           ),
       ];
 
-  /// 고른 인터뷰 카드의 파일을 모두 순서대로 묶어 새 인터뷰로 연다.
-  Future<void> mergeInterviews(List<String> ids) async {
-    if (ids.length == 1) return openInterviewWithId(ids.first);
-    final merged = [for (final id in ids) findInterview(id)!];
-    final files = [for (final interview in merged) ...interview.files];
-    final info = merged.first.info.copyWith(
-      isTitleEdited: false,
-      interviewees: merged.map((i) => i.info.interviewees).firstWhere((p) => p.isNotEmpty, orElse: () => const []),
-      tags: {for (final interview in merged) ...interview.info.tags}.toList(),
-    );
-    final interview = _withAutoTitle(Interview(
-      id: _nextId('S'),
-      info: info,
-      files: files,
-      preparedAt: _now(),
-      status: merged.any((i) => i.status == InterviewStatus.ready) ? InterviewStatus.ready : InterviewStatus.unset,
-    ));
-    _openId = interview.id;
-    _fileId = files.first.id;
-    await _apply(saved: [interview], removedIds: ids);
-  }
-
-  Future<void> _append(List<SourceFile> files, {required List<String> removedIds}) async {
+  Future<void> _append(List<SourceFile> files) async {
     final target = openInterview!;
     _fileId = files.first.id;
     await _apply(saved: [
@@ -212,7 +190,7 @@ class InterviewUseCases with Observable {
         files: [...target.files, ...files],
         status: target.status.isSending ? InterviewStatus.tagging : target.status,
       )),
-    ], removedIds: removedIds);
+    ]);
   }
 
   Future<void> moveFileForward(String fileId) async {

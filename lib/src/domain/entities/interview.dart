@@ -93,14 +93,17 @@ class Interview {
 
   List<Annotation> get annotations => [for (final file in files) ...file.annotations];
 
+  /// 목록의 날짜. 인터뷰하기 전에는 준비한 날이다.
+  DateTime get date => interviewedAt ?? preparedAt;
+
   bool get hasMultipleFiles => files.length > 1;
 
   bool get isDownloaded => files.every((f) => f.isDownloaded);
 
   bool get hasServerFile => files.any((f) => f.origin == FileOrigin.server);
 
-  /// 답변이 있거나 전송한 인터뷰의 파일은 새로 묶을 수 없다.
-  bool get canRegroup => annotations.isEmpty && !status.isSending;
+  /// 답변이 있거나 전송한 인터뷰의 파일은 바꿀 수 없다.
+  bool get canReplaceFile => annotations.isEmpty && !status.isSending;
 
   int get remainingQuestionCount => files.fold(0, (sum, f) => sum + f.remainingQuestionCount);
 

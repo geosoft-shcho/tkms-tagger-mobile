@@ -1,78 +1,68 @@
 import '../entities/interview.dart';
+import '../entities/interview_filter.dart';
 
-enum GroupBy {
-  category('형식'),
-  tag('태그'),
-  person('인물'),
-  date('날짜'),
-  subject('주제'),
-  job('작업');
-
-  final String label;
-
-  const GroupBy(this.label);
-}
-
-enum PersonRole { interviewee, interviewer }
-
-/// 파일 선택 화면의 그룹과 검색. 목록의 한 줄은 인터뷰 하나다.
+/// 인터뷰 목록 조회. 조건은 모두 [InterviewFilter] 하나로 받는다.
 class BrowseUseCases {
-  static const String UNASSIGNED = '미지정';
-  static const String MIXED_TYPES = '여러 형식';
-
   const BrowseUseCases();
 
-  Map<String, List<Interview>> group(
-    List<Interview> interviews, {
-    required GroupBy by,
-    required DateTime now,
-    PersonRole role = PersonRole.interviewee,
-  }) {
-    final interviewsByGroup = <String, List<Interview>>{};
-    for (final interview in interviews) {
-      for (final key in _keysOf(interview, by, role, now)) {
-        (interviewsByGroup[key.isEmpty ? UNASSIGNED : key] ??= []).add(interview);
+  /// [filter]에 맞는 인터뷰를 최근 순으로 준다. 날짜가 같으면 원래 순서를 지킨다.
+  List<Interview> find(List<Interview> interviews, InterviewFilter filter, {required DateTime now}) {
+    final keyword = filter.query.trim().toLowerCase();
+    final found = [
+      for (final interview in interviews)
+        if (_searchTextOf(interview).contains(keyword) && _matches(interview, filter, now)) interview,
+    ];
+    final orders = {for (final (index, interview) in found.indexed) interview.id: index};
+    return found
+      ..sort((a, b) {
+        final byDate = b.date.compareTo(a.date);
+        return byDate != 0 ? byDate : orders[a.id]!.compareTo(orders[b.id]!);
+      });
+  }
+
+  /// [field]에서 고를 수 있는 값. 날짜는 최근 순, 나머지는 많이 쓴 순이고 미지정은 끝에 둔다.
+  List<String> optionsOf(List<Interview> interviews, FilterField field, {required DateTime now}) {
+    final countsByValue = <String, int>{};
+    for (final interview in find(interviews, const InterviewFilter(), now: now)) {
+      for (final value in _valuesOf(interview, field, now)) {
+        countsByValue[value] = (countsByValue[value] ?? 0) + 1;
       }
     }
-    return interviewsByGroup;
+    final options = countsByValue.keys.toList();
+    if (field == FilterField.date) return options;
+    final orders = {for (final (index, option) in options.indexed) option: index};
+    return options
+      ..sort((a, b) {
+        if (a == InterviewFilter.UNASSIGNED) return 1;
+        if (b == InterviewFilter.UNASSIGNED) return -1;
+        final byCount = countsByValue[b]!.compareTo(countsByValue[a]!);
+        return byCount != 0 ? byCount : orders[a]!.compareTo(orders[b]!);
+      });
   }
 
-  List<Interview> search(List<Interview> interviews, String query) {
-    final keyword = query.trim().toLowerCase();
-    if (keyword.isEmpty) return interviews;
-    return [
-      for (final interview in interviews)
-        if (_searchTextOf(interview).contains(keyword)) interview,
-    ];
-  }
+  bool _matches(Interview interview, InterviewFilter filter, DateTime now) =>
+      filter.valuesByField.entries.every((entry) => _valuesOf(interview, entry.key, now).any(entry.value.contains));
 
-  List<String> _keysOf(Interview interview, GroupBy by, PersonRole role, DateTime now) {
+  Set<String> _valuesOf(Interview interview, FilterField field, DateTime now) {
     final info = interview.info;
-    switch (by) {
-      case GroupBy.category:
-        final types = {for (final file in interview.files) file.type};
-        return [types.length > 1 ? MIXED_TYPES : types.first.label];
-      case GroupBy.tag:
-        return info.tags.isEmpty ? [''] : info.tags;
-      case GroupBy.person:
-        return [role == PersonRole.interviewer ? info.interviewer : info.interviewees.firstOrNull ?? ''];
-      case GroupBy.date:
-        return [_dateGroupOf(interview.interviewedAt ?? interview.preparedAt, now)];
-      case GroupBy.subject:
-        return [info.subject];
-      case GroupBy.job:
-        return [info.job];
-    }
+    final values = switch (field) {
+      FilterField.type => [for (final file in interview.files) file.type.label],
+      FilterField.tag => info.tags,
+      FilterField.interviewee => info.interviewees,
+      FilterField.interviewer => [info.interviewer],
+      FilterField.date => _periodsOf(interview.date, now),
+      FilterField.subject => [info.subject],
+      FilterField.job => [info.job],
+    };
+    return values.isEmpty ? const {InterviewFilter.UNASSIGNED} : values.toSet();
   }
 
-  /// 오늘, 이번 주(월요일부터), 그 전은 월별
-  String _dateGroupOf(DateTime date, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(date.year, date.month, date.day);
-    if (!day.isBefore(today)) return '오늘';
-    if (!day.isBefore(DateTime(now.year, now.month, now.day - (now.weekday - 1)))) return '이번 주';
-    return '${date.year}년 ${date.month}월';
-  }
+  /// 날짜가 드는 기간. 오늘은 이번 주(월요일부터)와 이번 달에도 든다.
+  List<String> _periodsOf(DateTime date, DateTime now) => [
+        if (!date.isBefore(DateTime(now.year, now.month, now.day))) '오늘',
+        if (!date.isBefore(DateTime(now.year, now.month, now.day - (now.weekday - 1)))) '이번 주',
+        '${date.year}년 ${date.month}월',
+      ];
 
   String _searchTextOf(Interview interview) {
     final info = interview.info;

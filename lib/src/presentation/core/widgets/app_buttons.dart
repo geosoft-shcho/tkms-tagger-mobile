@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../themes/app_theme.dart';
+import 'icon_action.dart';
 
 /// 화면에 하나만 두는 강조 버튼. 폰에서는 가로를 채우고 태블릿에서는 오른쪽에 둔다.
 class PrimaryButton extends StatelessWidget {
@@ -153,6 +154,9 @@ class PickerButton extends StatelessWidget {
 
   /// 도구를 여는 버튼의 상태. 시트를 여는 버튼은 null이고 아래 화살표가 붙는다.
   final bool? isExpanded;
+
+  /// 0보다 크면 화살표 대신 붙이고 눈에 띄게 한다.
+  final int count;
   final VoidCallback? onPressed;
 
   const PickerButton({
@@ -162,19 +166,20 @@ class PickerButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.isExpanded,
+    this.count = 0,
   });
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final isOn = isExpanded ?? false;
+    final isOn = (isExpanded ?? false) || count > 0;
     final foreground = onPressed == null ? palette.sub : (isOn ? palette.primary : palette.ink);
     return Semantics(
       container: true,
       button: true,
       enabled: onPressed != null,
       expanded: isExpanded,
-      label: '$name: $label',
+      label: count > 0 ? '$name: $label $count개' : '$name: $label',
       onTap: onPressed,
       excludeSemantics: true,
       child: ConstrainedBox(
@@ -199,7 +204,10 @@ class PickerButton extends StatelessWidget {
                   style: context.typography.caption!.copyWith(color: foreground),
                 ),
               ),
-              if (isExpanded == null) Icon(FluentIcons.chevron_down, size: AppSizes.ICON_XS, color: palette.sub),
+              if (count > 0)
+                CountBadge(count)
+              else if (isExpanded == null)
+                Icon(FluentIcons.chevron_down, size: AppSizes.ICON_XS, color: palette.sub),
             ],
           ),
         ),
@@ -283,7 +291,7 @@ class LinkButton extends StatelessWidget {
         child: Button(
           onPressed: onPressed,
           style: context.palette.createButtonStyle(
-            fill: context.palette.surface,
+            fill: context.palette.surface.withValues(alpha: 0),
             foreground: context.palette.primary,
             padding: const EdgeInsets.symmetric(horizontal: AppSizes.GAP_S),
           ),

@@ -1,6 +1,6 @@
 # TKMS Tagger 서버 연동 API 목록
 
-작성일 2026-12-27. 앱 커밋 `570e919` 기준. 9장은 2026-12-28에 앱 커밋 `083e606` 기준으로 더했다. 같은 날 서버 파일 목록(6번)을 에셋 목록으로 바꾸고, 그 계약을 10장에 더했다. 11장은 앱 커밋 `6def716`(로그아웃 때 사용자 상태 비우기, 앱 전환 처리, 개발용 상황 바꾸기 제거) 기준으로 더했다.
+작성일 2026-12-27. 앱 커밋 `570e919` 기준. 9장은 2026-12-28에 앱 커밋 `083e606` 기준으로 더했다. 같은 날 서버 파일 목록(6번)을 에셋 목록으로 바꾸고, 그 계약을 10장에 더했다. 11장은 앱 커밋 `6def716`(로그아웃 때 사용자 상태 비우기, 앱 전환 처리, 개발용 상황 바꾸기 제거) 기준으로 더했다. 12장(인터뷰 목록 조회)은 2026-12-29에 더했다.
 
 앱을 실제 TKMS 서버에 연결하려면 서버가 제공해야 하는 API를 정리한다. 앱 개발자와 서버 팀이 함께 본다. **모두 앱 쪽 제안이며 확정된 것이 없다.** 앱에서 서버를 연동하는 작업은 이 목록을 확정한 뒤 별도 작업 프롬프트로 진행한다.
 
@@ -145,6 +145,7 @@
 - [ ] `metadata.interviewee`(첫 번째 답변자)를 남길지 (9.4)
 - [ ] 에셋 저장소, 권한, 검색 범위, 내용이 바뀐 에셋과 지운 에셋의 처리 (10.7)
 - [ ] 로그아웃 때 이미 준 업로드 토큰을 살려 둘지, 끝난 업로드를 `upload_id`로 얼마나 찾을 수 있게 둘지 (11.4)
+- [ ] 인터뷰 목록을 서버에서도 조회할지 (12.4)
 
 ## 9. 답변자가 여러 명인 인터뷰의 전송
 
@@ -249,7 +250,7 @@
 **서버 에셋 목록 (`ListAssets`)**
 
 - 에셋에는 답변자가 없다. 에셋으로 만든 인터뷰의 답변자는 앱이 인터뷰 준비에서 정하고 세션 정보로 올린다.
-- 앱의 파일 선택 화면은 이름 검색에 모든 답변자를 쓰지만, `답변자별` 묶기에는 첫 번째 답변자만 쓴다(`domain/use_cases/browse_use_cases.dart`). 여러 명을 모두 묶기에 넣을지는 앱에서 따로 정한다.
+- 앱의 인터뷰 목록은 검색과 답변자 필터에 모든 답변자를 쓴다(`domain/use_cases/browse_use_cases.dart`, 12장).
 
 **정할 것**
 
@@ -264,7 +265,7 @@
 | 기기 저장과 이전 데이터 읽기 | `data/models/interview_model.dart` |
 | 세션 정보 | `data/models/session_manifest_model.dart` |
 | 최근 답변자 | `data/repositories/settings_repository_impl.dart` |
-| 묶기와 검색 | `domain/use_cases/browse_use_cases.dart` |
+| 필터와 검색 | `domain/use_cases/browse_use_cases.dart` |
 
 ## 10. 서버에서 고르기 (AssetService)
 
@@ -472,3 +473,77 @@ Connect의 JSON으로 부르면 이름은 lowerCamelCase이고 `int64`는 문자
 | 다른 사용자가 로그인해 있는 동안 끝난 업로드의 결과를 원래 사용자 기록에 남기기 (지금은 놓친다) | `data/repositories/transfer_repository_impl.dart`의 `_handleStatus` |
 
 로그인·로그아웃과 앱 전환의 흐름(`session_use_cases.dart`, `app_view_model.dart`)은 서버를 연동해도 바꾸지 않는다.
+
+## 12. 인터뷰 목록 조회 (필터)
+
+지금 인터뷰 목록은 기기에 저장한 것이고 서버를 부르지 않는다. 그래서 1장의 표와 요약의 개수에는 넣지 않았다. 다른 기기의 인터뷰까지 보려고 서버 조회를 더한다면 아래 하나로 만든다. **형식별, 태그별, 인물별처럼 보기 방식마다 API를 나누지 않는다.**
+
+### 12.1 메시지 초안
+
+```proto
+service SessionService {
+  rpc ListInterviews(ListInterviewsRequest) returns (ListInterviewsResponse);
+}
+
+message ListInterviewsRequest {
+  InterviewFilter filter = 1;  // 비우면 전부
+  string page_token = 2;       // 빈 값이면 첫 쪽
+}
+message InterviewFilter {
+  string query = 1;                  // 제목, 파일 이름, 태그, 주제, 답변자, 질문자의 부분 일치
+  repeated MediaType media_types = 2;
+  repeated string tags = 3;
+  repeated string interviewees = 4;
+  repeated string interviewers = 5;
+  repeated TimeRange dates = 6;
+  repeated string subjects = 7;
+  repeated string jobs = 8;
+}
+message TimeRange {
+  int64 from_ms = 1;  // 이 시각부터 (Unix ms)
+  int64 to_ms = 2;    // 이 시각 전까지. 0이면 끝이 없다
+}
+message ListInterviewsResponse {
+  repeated InterviewSummary interviews = 1;
+  string next_page_token = 2;  // 빈 값이면 마지막 쪽
+  int32 total_count = 3;       // 조건에 맞는 전체 개수. `인터뷰 N개`에 쓴다
+}
+message InterviewSummary {
+  string session_id = 1;
+  string title = 2;
+  repeated SourceFile files = 3;  // 이름과 형식. 순서가 묻는 순서다
+  string subject = 4;
+  string job = 5;
+  string interviewer = 6;
+  repeated string interviewees = 7;
+  repeated string tags = 8;
+  int64 date_ms = 9;  // 인터뷰한 시각. 없으면 준비한 시각
+}
+```
+
+```json
+// 동영상이면서 답변자가 정명장이거나 박명장인 인터뷰
+{ "filter": { "mediaTypes": ["VIDEO"], "interviewees": ["정명장", "박명장"] } }
+```
+
+### 12.2 서버가 지켜야 할 동작
+
+- 한 필드 안의 값은 하나라도 맞으면 되고(또는), 다른 필드와 `query`는 모두 맞아야 한다(그리고). 빈 필드는 거르지 않는다.
+- 글자 목록의 빈 문자열(`""`)은 값이 없는 인터뷰를 뜻한다. 앱에는 `미지정`으로 보인다.
+- 파일이 여럿이면 하나라도 그 형식이면 맞는다. 답변자와 태그도 같다.
+- `date_ms` 내림차순으로 준다. 시각이 같으면 `session_id`로 순서를 고정한다.
+- `오늘`, `이번 주`, `2026년 11월`은 앱이 기기의 시간대로 `TimeRange`를 만들어 보낸다. 서버는 시간대를 판단하지 않는다.
+- `page_token`은 같은 `filter`에서만 유효하다. 대소문자와 NFC는 10.4와 같다.
+
+### 12.3 지금 앱
+
+| 계약 | 앱 (`lib/src/` 기준) |
+|---|---|
+| `InterviewFilter` | `domain/entities/interview_filter.dart`. 형식과 날짜는 화면의 이름으로 담으므로 연동할 때 `MediaType`과 `TimeRange`로 바꾼다 |
+| `ListInterviews` | `domain/use_cases/browse_use_cases.dart`의 `find`. 기기의 목록을 거른다 |
+| 고를 수 있는 값 | 같은 파일의 `optionsOf`. 기기의 인터뷰에서 모은다 |
+
+### 12.4 서버 팀과 정할 것
+
+- [ ] 서버의 인터뷰를 목록에 보일지. 보인다면 다른 사람의 인터뷰도 포함하는지
+- [ ] 필터에서 고를 수 있는 값(태그, 인물, 주제, 작업)을 서버가 주는 방법. 쪽을 나누면 앱이 목록에서 모을 수 없다

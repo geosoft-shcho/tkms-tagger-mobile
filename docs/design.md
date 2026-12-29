@@ -15,7 +15,7 @@ lib/src/
 ```
 
 - 화면마다 ViewModel이 하나 있고, ViewModel은 UseCase만 부른다. 화면 이동은 `AppCoordinator`가 맡는다.
-- 화면이 함께 쓰는 상태는 UseCase가 가진다. 인터뷰 목록과 열어 둔 인터뷰는 `InterviewUseCases`, 전송은 `TransferUseCases`, 통신 상황은 `NetworkUseCases`다. 바뀌면 `Observable`로 알리고 ViewModel이 화면을 다시 그린다.
+- 화면이 함께 쓰는 상태는 UseCase가 가진다. 인터뷰 목록과 열어 둔 인터뷰는 `InterviewUseCases`, 전송은 `TransferUseCases`, 통신 상황은 `NetworkUseCases`다. 바뀌면 `Observable`로 알리고 ViewModel이 화면을 다시 그린다. 목록은 `InterviewFilter` 하나를 받는 `BrowseUseCases.find`로만 조회한다.
 - 업무 화면 4개는 `StatefulShellRoute.indexedStack`이라 오가도 입력이 남는다. 화면을 떠나면 `StepViewModel.didLeave`에서 재생기와 카메라를 놓는다.
 - 서버를 붙일 때는 `core/di/dependencies.dart`의 `registerRepositories`에서 구현만 바꾼다.
 
@@ -34,9 +34,10 @@ lib/src/
 | `interview_edit/` | 준비·녹화·확인·전송 어디서나 여는 인터뷰 메뉴, 정보, 파일 편집 시트 |
 | `IconAction`, `ToolRow` | 이름 있는 아이콘 버튼(48dp 이상)과 폭을 나눠 갖는 한 줄 |
 | `NetBanner` | 통신 띠. 정상이면 아무것도 그리지 않는다 |
+| `InterviewTable` | 인터뷰 목록의 표. 폰 세로는 이름·상태, 폭 600 이상은 답변자·날짜, 태블릿의 폭 840 이상은 주제·태그 열을 더 보인다 |
 | `SurfaceCard` | 내용을 묶는 면. 카드 모양은 여기서만 정한다 |
 | `StatusBadge` | 상태를 아이콘, 글자, 옅은 바탕으로 함께 보여준다 |
-| `AppDialog` | 폰은 아래에서 올라오는 시트, 태블릿은 가운데 창 |
+| `AppDialog` | 폰은 아래에서 올라오는 시트, 태블릿은 가운데 창. `footer`는 내용을 스크롤해도 아래에 남는다 |
 
 ## 웹 개발용 실행
 

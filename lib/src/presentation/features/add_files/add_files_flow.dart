@@ -12,9 +12,9 @@ import '../../core/widgets/progress_line.dart';
 import 'add_files_view_model.dart';
 import 'asset_picker_dialog.dart';
 
-enum _AddChoice { pick, photo, video, server, confirm }
+enum _AddChoice { pick, gallery, documents, photo, video, server, confirm }
 
-/// `파일 추가`를 눌렀을 때의 대화상자 흐름. 파일 선택과 인터뷰 준비 화면이 함께 쓴다.
+/// `새 인터뷰`나 `파일 추가`를 눌렀을 때의 대화상자 흐름. 목록과 인터뷰 준비 화면이 함께 쓴다.
 Future<void> startAddFiles(BuildContext context, {bool isForOpenInterview = false}) async {
   final viewModel = context.read<AddFilesViewModel>();
   // 묶기 전에 닫은 촬영 파일이 있으면 잃어버리지 않게 이어서 보여준다.
@@ -24,8 +24,10 @@ Future<void> startAddFiles(BuildContext context, {bool isForOpenInterview = fals
   while (choice != null) {
     if (!context.mounted) return;
     switch (choice) {
-      case _AddChoice.pick:
-        final files = await pickDeviceFiles(context);
+      case _AddChoice.pick || _AddChoice.gallery || _AddChoice.documents:
+        final files = choice == _AddChoice.pick
+            ? await pickDeviceFiles(context)
+            : await viewModel.pickFiles(onlyGallery: choice == _AddChoice.gallery);
         if (files.isEmpty || !context.mounted) return;
         return _runWithProgress(
           context,
@@ -98,37 +100,46 @@ Future<void> _runWithProgress(BuildContext context, Future<void> Function() task
 }
 
 class _AddDialog extends StatelessWidget {
+  static const double _TILE_HEIGHT = 88;
+
   final bool isForOpenInterview;
 
   const _AddDialog({required this.isForOpenInterview});
 
   @override
-  Widget build(BuildContext context) => AppDialog(
-        title: isForOpenInterview ? '이 인터뷰에 파일 추가' : '파일 추가',
-        children: [
-          MenuButton(
-            icon: FluentIcons.cell_phone,
-            label: '기기에서 파일 선택',
-            onPressed: () => Navigator.of(context).pop(_AddChoice.pick),
+  Widget build(BuildContext context) {
+    final tiles = [
+      if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+        (FluentIcons.photo2, '갤러리', _AddChoice.gallery),
+        (FluentIcons.page, '문서', _AddChoice.documents),
+      ] else
+        (FluentIcons.cell_phone, '기기 파일', _AddChoice.pick),
+      (FluentIcons.camera, '사진 촬영', _AddChoice.photo),
+      (FluentIcons.video, '동영상 촬영', _AddChoice.video),
+      (FluentIcons.server, '서버에서 고르기', _AddChoice.server),
+    ];
+    const columnCount = 2;
+    return AppDialog(
+      title: isForOpenInterview ? '이 인터뷰에 파일 추가' : '새 인터뷰',
+      children: [
+        for (var start = 0; start < tiles.length; start += columnCount)
+          ToolRow(
+            children: [
+              for (var i = start; i < start + columnCount; i++)
+                if (i < tiles.length) _buildTile(context, tiles[i]) else const SizedBox.shrink(),
+            ],
           ),
-          MenuButton(
-            icon: FluentIcons.camera,
-            label: '사진 촬영',
-            onPressed: () => Navigator.of(context).pop(_AddChoice.photo),
-          ),
-          MenuButton(
-            icon: FluentIcons.video,
-            label: '동영상 촬영',
-            onPressed: () => Navigator.of(context).pop(_AddChoice.video),
-          ),
-          MenuButton(
-            icon: FluentIcons.server,
-            label: '서버에서 고르기',
-            onPressed: () => Navigator.of(context).pop(_AddChoice.server),
-          ),
-          Text('여러 개를 고르면 인터뷰 하나로 묶습니다.', style: context.typography.caption),
-        ],
-      );
+      ],
+    );
+  }
+
+  Widget _buildTile(BuildContext context, (IconData, String, _AddChoice) tile) {
+    final (icon, name, choice) = tile;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _TILE_HEIGHT),
+      child: IconAction(icon: icon, name: name, label: name, onPressed: () => Navigator.of(context).pop(choice)),
+    );
+  }
 }
 
 class _CapturesDialog extends StatelessWidget {

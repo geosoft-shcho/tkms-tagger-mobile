@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/data/models/session_manifest_model.dart';
 import 'package:tkms_tagger/src/domain/entities/net_condition.dart';
@@ -10,10 +11,11 @@ import 'package:tkms_tagger/src/domain/use_cases/file_import_use_cases.dart';
 import 'package:tkms_tagger/src/domain/use_cases/transfer_use_cases.dart';
 import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
 import 'package:tkms_tagger/src/presentation/core/themes/app_theme.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/app_buttons.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_header.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/step_tabs.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
-import 'package:tkms_tagger/src/presentation/features/home/interview_card.dart';
+import 'package:tkms_tagger/src/presentation/features/home/interview_table.dart';
 import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
 
 import '../support/app_harness.dart';
@@ -25,7 +27,7 @@ void main() {
     app.network.response = null;
     await app.start();
     expect(app.coordinator.currentStep.value, AppStep.home);
-    expect(find.byType(InterviewCard), findsWidgets);
+    expect(find.byType(InterviewTable), findsOneWidget);
   });
 
   appTest('로그인하지 않았으면 로그인 화면이 먼저 나오고, 로그아웃하면 돌아온다', (app) async {
@@ -73,6 +75,18 @@ void main() {
     expect(locator<TransferUseCases>().pendingCount, 0);
   });
 
+  appTest('로그아웃했다가 다시 로그인하면 이전 사용자의 필터가 남지 않는다', (app) async {
+    await app.start(size: const Size(360, 2400));
+    await app.tapNamed('보기 조건');
+    await app.tapText('동영상');
+    await app.tapText('6개 보기');
+    await app.appViewModel.didTapLogout();
+    await app.settle();
+    await app.tap(find.widgetWithText(Button, '로그인'));
+    expect(find.text('인터뷰 13개'), findsOneWidget);
+    expect(app.tester.widget<PickerButton>(app.named('보기 조건')).count, 0);
+  });
+
   appTest('단계 탭은 갈 수 없는 이유를 알려준다', (app) async {
     await app.start();
     expect(find.byType(StepTabs).hitTestable(), findsNothing);
@@ -116,12 +130,9 @@ void main() {
     await app.selectFile(interview.files.last.id);
     await app.tapNamed('목록으로');
     expect(app.coordinator.currentStep.value, AppStep.home);
-    await app.tapNamed('여러 개 선택');
-    expect(find.textContaining('이어서 하기'), findsNothing);
-    await app.tapNamed('선택 취소');
     await app.tester.drag(find.byType(ListView).hitTestable().first, const Offset(0, 300));
     await app.settle();
-    await app.tapText('이어서 하기: ${interview.info.title}');
+    await app.tap(find.textContaining('이어서 하기 · '));
     expect(app.coordinator.currentStep.value, isNot(AppStep.home));
     expect(app.interviewUseCases.openInterview!.id, interview.id);
     expect(app.interviewUseCases.currentFile!.id, interview.files.last.id);
@@ -159,34 +170,21 @@ void main() {
 
   appTest('목록 한 줄이 인터뷰 하나이고, 묶음은 형식 썸네일과 파일 수를 보여준다', (app) async {
     await app.start(size: const Size(360, 4000));
-    expect(find.byType(InterviewCard), findsNWidgets(app.interviewUseCases.interviews.length));
-    expect(find.text('파일 3개 · 동영상 1, PDF 1, 이미지 1'), findsOneWidget);
-    expect(find.textContaining('· 서버'), findsNWidgets(5));
+    final rows = find.descendant(of: find.byType(InterviewTable), matching: find.byType(IconAction));
+    expect(rows, findsNWidgets(app.interviewUseCases.interviews.length));
+    expect(find.textContaining('동영상 1, PDF 1, 이미지 1 · '), findsOneWidget);
+    expect(find.text('서버'), findsNWidgets(5));
     await app.tester.enterText(find.byType(TextBox).first, '시공도면');
     await app.settle();
-    expect(find.byType(InterviewCard), findsOneWidget);
+    expect(rows, findsOneWidget);
     await app.tester.enterText(find.byType(TextBox).first, '없는 단어');
     await app.settle();
-    expect(find.text('검색 결과가 없습니다'), findsOneWidget);
-  });
-
-  appTest('여러 카드를 고르면 고른 순서대로 묶고, 답변이 있는 카드는 고를 수 없다', (app) async {
-    await app.start(size: const Size(360, 4000));
-    await app.tapNamed('여러 개 선택');
-    expect(find.text('인터뷰를 고르세요'), findsOneWidget);
-    expect(find.text('답변이 있어 새로 묶을 수 없음'), findsWidgets);
-    await app.tapText('배관_취부단차_점검.jpg');
-    await app.tapText('탱크용접 작업영상 외 2개');
-    expect(find.text('파일 4개 선택'), findsOneWidget);
-    await app.tapText('4개로 인터뷰 준비');
-    expect(app.coordinator.currentStep.value, AppStep.metadata);
-    expect(app.interviewUseCases.openInterview!.files.first.name, '배관_취부단차_점검.jpg');
-    expect(app.interviewUseCases.openInterview!.files, hasLength(4));
+    expect(find.text('조건에 맞는 인터뷰가 없습니다'), findsOneWidget);
   });
 
   appTest('서버에서 고르기는 에셋을 고른 순서대로 받아 인터뷰 준비로 가고, 목록에 있는 에셋은 고를 수 없다', (app) async {
     await app.start(size: const Size(360, 4000));
-    await app.tapText('파일 추가');
+    await app.tapText('새 인터뷰');
     await app.tapText('서버에서 고르기');
     expect(find.text('목록에 있음'), findsNWidgets(5));
     await app.tap(find.text('목록에 있음').first);
@@ -204,7 +202,7 @@ void main() {
   appTest('서버에 닿지 않으면 에셋 시트에 연결 실패를 알리고 다시 시도할 수 있다', (app) async {
     app.assets.isReachable = false;
     await app.start(size: const Size(360, 4000));
-    await app.tapText('파일 추가');
+    await app.tapText('새 인터뷰');
     await app.tapText('서버에서 고르기');
     expect(find.text('서버에 연결하지 못했습니다. 통신 상태를 확인하고 다시 시도하세요.'), findsOneWidget);
     app.assets.isReachable = true;
@@ -225,8 +223,8 @@ void main() {
   appTest('기기에서 고른 여러 파일은 인터뷰 하나로 열리고, 읽지 못한 파일을 알린다', (app) async {
     await app.start();
     app.fileImport.picked = [newFile('가.mp4'), newFile('나.hwp'), newFile('다.txt')];
-    await app.tapText('파일 추가');
-    await app.tapText('기기에서 파일 선택');
+    await app.tapText('새 인터뷰');
+    await app.tapText('기기 파일');
     expect(app.coordinator.currentStep.value, AppStep.metadata);
     expect(app.interviewUseCases.openInterview!.files, hasLength(2));
     expect(find.textContaining('읽지 못한 파일: 나.hwp'), findsWidgets);
@@ -235,7 +233,7 @@ void main() {
 
   appTest('찍은 파일을 모아 한 번에 묶고, 카메라를 쓸 수 없으면 다른 길을 알려준다', (app) async {
     await app.start();
-    await app.tapText('파일 추가');
+    await app.tapText('새 인터뷰');
     await app.tapText('사진 촬영');
     expect(find.text('촬영한 파일 1개'), findsOneWidget);
     await app.tapText('동영상 더 촬영');
@@ -244,14 +242,14 @@ void main() {
     app.coordinator.go(AppStep.home);
     await app.settle();
     app.fileImport.isDenied = true;
-    await app.tapText('파일 추가');
+    await app.tapText('새 인터뷰');
     await app.tapText('사진 촬영');
     expect(find.text('카메라를 쓸 수 없습니다'), findsOneWidget);
   });
 
   appTest('찍은 파일은 갤러리에도 저장한다', (app) async {
     await app.start();
-    await app.tapText('파일 추가');
+    await app.tapText('새 인터뷰');
     await app.tapText('사진 촬영');
     expect(app.fileImport.galleryNames, [matches(RegExp(r'^촬영사진_\d{8}_\d{6}\.jpg$'))]);
   });
@@ -259,7 +257,7 @@ void main() {
   appTest('갤러리에 저장하지 못해도 안내만 하고 촬영을 이어간다', (app) async {
     app.fileImport.isGallerySaveFailing = true;
     await app.start();
-    await app.tapText('파일 추가');
+    await app.tapText('새 인터뷰');
     await app.tapText('사진 촬영');
     expect(find.textContaining('갤러리에 저장하지 못했습니다'), findsWidgets);
     expect(find.text('촬영한 파일 1개'), findsOneWidget);
@@ -270,8 +268,44 @@ void main() {
   appTest('묶기 전에 꺼졌던 촬영 파일을 되찾는다', (app) async {
     app.fileImport.leftCaptures = [newFile('현장사진_1.jpg', isCapturedInApp: true)];
     await app.start();
-    await app.tapText('파일 추가');
-    expect(find.text('촬영한 파일 1개'), findsOneWidget);
+    expect(find.text('촬영한 파일 1개가 남아 있습니다.'), findsOneWidget);
+    await app.tapText('이어서 묶기');
+    await app.tapText('1개로 인터뷰 준비');
+    expect(app.interviewUseCases.openInterview!.files.single.isCapturedInApp, isTrue);
+    app.coordinator.go(AppStep.home);
+    await app.settle();
+    expect(find.textContaining('남아 있습니다'), findsNothing);
+  });
+
+  appTest('필터에서 고른 조건이 목록에 함께 걸리고, 하나씩 빼거나 모두 지운다', (app) async {
+    await app.start(size: const Size(360, 2400));
+    expect(find.text('인터뷰 13개'), findsOneWidget);
+    await app.tapNamed('보기 조건');
+    await app.tapText('동영상');
+    expect(find.text('6개 보기'), findsOneWidget);
+    await app.tap(find.widgetWithText(ChoiceButton, '정명장'));
+    await app.tapText('2개 보기');
+    expect(find.text('인터뷰 2개'), findsOneWidget);
+    expect(app.tester.widget<PickerButton>(app.named('보기 조건')).count, 2);
+    await app.tapText('동영상');
+    expect(find.text('인터뷰 3개'), findsOneWidget);
+    await app.tapText('초기화');
+    expect(find.text('인터뷰 13개'), findsOneWidget);
+  });
+
+  appTest('iOS에서는 갤러리와 문서를 바로 고른다', (app) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await app.start();
+      app.fileImport.picked = [newFile('가.mp4')];
+      await app.tapText('새 인터뷰');
+      expect(find.text('기기 파일'), findsNothing);
+      expect(find.text('문서'), findsOneWidget);
+      await app.tapText('갤러리');
+      expect(app.coordinator.currentStep.value, AppStep.metadata);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   appTest('파일이 없으면 추가 방법을 알려준다', (app) async {
@@ -284,8 +318,8 @@ void main() {
     app.fileImport.picked = [
       for (var i = 0; i < 10; i++) newFile('현장$i.${['mp4', 'pdf', 'jpg', 'txt'][i % 4]}'),
     ];
-    await app.tapText('파일 추가');
-    await app.tapText('기기에서 파일 선택');
+    await app.tapText('새 인터뷰');
+    await app.tapText('기기 파일');
     await app.tapText('김명장');
     await app.tapText('인터뷰 시작');
     final files = app.interviewUseCases.openInterview!.files;

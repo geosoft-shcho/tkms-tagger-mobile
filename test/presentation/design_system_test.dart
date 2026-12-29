@@ -72,12 +72,12 @@ void main() {
     expect(find.widgetWithText(StatusBadge, '샘플'), findsOneWidget);
   });
 
-  appTest('검색 결과가 없으면 검색어를 지워 목록으로 돌아간다', (app) async {
+  appTest('조건에 맞는 인터뷰가 없으면 조건을 지워 목록으로 돌아간다', (app) async {
     await app.start();
     await app.tester.enterText(find.byType(TextBox).first, '없는 단어');
     await app.settle();
-    await app.tapText('검색어 지우기');
-    expect(find.text('검색 결과가 없습니다'), findsNothing);
+    await app.tapText('검색어와 필터 지우기');
+    expect(find.text('조건에 맞는 인터뷰가 없습니다'), findsNothing);
     expect(app.tester.widget<TextBox>(find.byType(TextBox).first).controller!.text, isEmpty);
   });
 

@@ -178,9 +178,6 @@ class InterviewRepositoryImpl implements InterviewRepository {
   /// 새 위치에 모두 기록한 뒤 이전 것을 지워, 도중에 꺼져도 파일을 잃지 않게 한다.
   Future<void> _write(List<Interview> saved, List<String> removedIds) async {
     for (final interview in saved) {
-      for (final file in interview.files) {
-        if (file.isDownloaded) await _bringSource(interview.id, file);
-      }
       await writeJsonFile(
         File('${_sessionsDirectory.path}/${interview.id}/$_SESSION_FILE_NAME'),
         InterviewModel.toJson(interview),
@@ -190,9 +187,6 @@ class InterviewRepositoryImpl implements InterviewRepository {
     }
     for (final id in removedIds) {
       await _deletedMarkOf(id).create(recursive: true);
-    }
-    for (final interview in saved) {
-      await _deleteMovedSources(interview);
     }
     final savedIds = [for (final interview in saved) interview.id];
     final nextIds = [
@@ -208,36 +202,7 @@ class InterviewRepositoryImpl implements InterviewRepository {
 
   File _deletedMarkOf(String sessionId) => File('${_sessionsDirectory.path}/$sessionId/$_DELETED_MARK_NAME');
 
-  /// 다른 인터뷰에서 옮겨 온 파일이면 그 폴더에서 복사한다.
-  Future<void> _bringSource(String sessionId, SourceFile file) async {
-    final target = File(sourcePath(sessionId, file));
-    if (target.existsSync()) return;
-    for (final directory in _sessionsDirectory.listSync().whereType<Directory>()) {
-      final candidate = File('${directory.path}/sources/${file.id}.${file.extension}');
-      if (!candidate.existsSync()) continue;
-      await target.parent.create(recursive: true);
-      final temporary = await candidate.copy('${target.path}.tmp');
-      await temporary.rename(target.path);
-      return;
-    }
-  }
-
-  /// 다른 인터뷰로 옮겨 간 원본만 지운다. 옮긴 곳에 없는 파일은 건드리지 않는다.
-  Future<void> _deleteMovedSources(Interview interview) async {
-    final directory = Directory('${_sessionsDirectory.path}/${interview.id}/sources');
-    if (!directory.existsSync()) return;
-    final usedNames = {for (final file in interview.files) '${file.id}.${file.extension}'};
-    for (final entity in directory.listSync().whereType<File>()) {
-      final name = entity.path.split('/').last;
-      if (usedNames.contains(name)) continue;
-      final doesExistElsewhere = _sessionsDirectory.listSync().whereType<Directory>().any(
-            (other) => !other.path.endsWith('/${interview.id}') && File('${other.path}/sources/$name').existsSync(),
-          );
-      if (doesExistElsewhere) await entity.delete();
-    }
-  }
-
-  /// 파일을 옮기다 꺼지면 두 인터뷰에 같은 파일이 있을 수 있다. 새 인터뷰(목록 앞쪽) 것만 남긴다.
+  /// 이전 빌드에서 인터뷰끼리 파일을 옮기다 꺼지면 두 인터뷰에 같은 파일이 있을 수 있다. 새 인터뷰(목록 앞쪽) 것만 남긴다.
   List<Interview> _withoutDuplicateFiles(List<Interview> interviews) {
     final seenIds = <String>{};
     final recovered = <Interview>[];

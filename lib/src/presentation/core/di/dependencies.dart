@@ -76,6 +76,5 @@ void registerUseCases({DateTime Function() now = DateTime.now}) {
       locator(),
       locator(),
       locator(),
-      locator(),
     ));
 }

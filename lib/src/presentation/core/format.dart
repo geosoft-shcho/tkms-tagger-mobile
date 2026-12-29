@@ -9,3 +9,9 @@ String formatSize(int byteCount) {
   if (byteCount < 1024 * 1024) return '${(byteCount / 1024).ceil()}KB';
   return '${(byteCount / (1024 * 1024)).toStringAsFixed(1)}MB';
 }
+
+/// `12.29`. 올해가 아니면 `25.12.29`
+String formatDate(DateTime date, DateTime now) {
+  final day = '${date.month}.${date.day.toString().padLeft(2, '0')}';
+  return date.year == now.year ? day : '${(date.year % 100).toString().padLeft(2, '0')}.$day';
+}

@@ -33,6 +33,12 @@ void main() {
     appTest('$name, 글자 1.3배: 업무 화면 4개가 넘치지 않는다', (app) async {
       await app.start(size: size, textScale: 1.3);
       expect(app.tester.takeException(), isNull, reason: '파일 선택');
+      await app.tapNamed('보기 조건');
+      expect(app.tester.takeException(), isNull, reason: '필터');
+      await app.tapText('동영상');
+      await app.tapNamed('닫기');
+      expect(app.tester.takeException(), isNull, reason: '걸린 조건');
+      await app.tapText('초기화');
       for (final step in [AppStep.metadata, AppStep.studio]) {
         await app.open(step);
         for (final file in app.interviewUseCases.openInterview!.files.reversed) {

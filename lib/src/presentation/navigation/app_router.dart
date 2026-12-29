@@ -58,7 +58,7 @@ GoRouter createAppRouter() {
         branches: [
           _createBranch(
             AppStep.home,
-            (_) => HomeViewModel(locator(), locator(), locator(), locator(), locator()),
+            (_) => HomeViewModel(locator(), locator(), locator(), locator(), locator(), locator()),
             const HomeView(),
           ),
           _createBranch(
