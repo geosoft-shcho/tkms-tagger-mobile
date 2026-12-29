@@ -12,7 +12,6 @@ typedef _Sample = ({
   String job,
   String interviewee,
   String interviewer,
-  List<String> tags,
   int daysAgo,
   InterviewStatus status,
   bool isDownloaded,
@@ -33,21 +32,21 @@ class SampleData {
 
   /// 마지막 [BUNDLED_SAMPLE_COUNT]개는 인터뷰 하나로 묶는다.
   static const List<_Sample> _SAMPLES = [
-    (name: 'EX006_루트패스_용융풀_01.mp4', origin: _local, subject: '초층 처짐 방지', job: 'EX006_01-LD-C', interviewee: '김명장', interviewer: '이엔지니어', tags: ['#6G용접', '#초층보정'], daysAgo: 0, status: InterviewStatus.ready, isDownloaded: true),
-    (name: 'EX006_루트패스_용융풀_02.mp4', origin: _server, subject: '초층 처짐 방지', job: 'EX006_01-LD-C', interviewee: '', interviewer: '이엔지니어', tags: ['#6G용접'], daysAgo: 0, status: InterviewStatus.unset, isDownloaded: false),
-    (name: '배관_취부단차_점검.jpg', origin: _local, subject: '취부 단차 판단', job: 'EX007_02-FT', interviewee: '', interviewer: '이엔지니어', tags: ['#취부'], daysAgo: 0, status: InterviewStatus.unset, isDownloaded: true),
-    (name: '블록조립_용접순서도.pdf', origin: _server, subject: '변형 최소화 순서', job: 'BL112_03-AS', interviewee: '박명장', interviewer: '최엔지니어', tags: ['#변형', '#블록조립'], daysAgo: 2, status: InterviewStatus.ready, isDownloaded: true),
-    (name: '필렛용접_비드외관.jpg', origin: _local, subject: '비드 외관 판정', job: 'EX010_01-VT', interviewee: '김명장', interviewer: '최엔지니어', tags: ['#외관검사'], daysAgo: 2, status: InterviewStatus.sent, isDownloaded: true),
-    (name: '곡가공_선상가열.mp4', origin: _local, subject: '가열선 간격', job: 'HF201_01-LH', interviewee: '정명장', interviewer: '최엔지니어', tags: ['#곡가공', '#변형'], daysAgo: 3, status: InterviewStatus.tagging, isDownloaded: true),
-    (name: '작업일지_6G시험편.txt', origin: _local, subject: '시험편 조건', job: 'EX006_02-QT', interviewee: '', interviewer: '이엔지니어', tags: ['#6G용접'], daysAgo: 3, status: InterviewStatus.unset, isDownloaded: true),
-    (name: '도장_막두께_불량.jpg', origin: _server, subject: '막두께 관리', job: 'PT330_01-CT', interviewee: '정명장', interviewer: '이엔지니어', tags: ['#도장'], daysAgo: 40, status: InterviewStatus.sent, isDownloaded: true),
-    (name: '축정렬_다이얼게이지.mp4', origin: _server, subject: '축 정렬 감각', job: 'MC410_01-AL', interviewee: '박명장', interviewer: '최엔지니어', tags: ['#축정렬'], daysAgo: 40, status: InterviewStatus.sent, isDownloaded: true),
-    (name: '배관_아이소도면_A12.pdf', origin: _local, subject: '배관 간섭 회피', job: 'PP120_04-IS', interviewee: '', interviewer: '이엔지니어', tags: ['#도면'], daysAgo: 40, status: InterviewStatus.unset, isDownloaded: true),
-    (name: '그라인딩_소리구분.mp4', origin: _local, subject: '연삭 소리 판단', job: 'EX011_01-GR', interviewee: '', interviewer: '이엔지니어', tags: [], daysAgo: 40, status: InterviewStatus.unset, isDownloaded: true),
-    (name: '용접조건표_해설.txt', origin: _server, subject: '전류·전압 조정', job: '', interviewee: '', interviewer: '최엔지니어', tags: ['#6G용접', '#조건'], daysAgo: 40, status: InterviewStatus.unset, isDownloaded: false),
-    (name: _PORTRAIT_FILE_NAME, origin: _local, subject: '탱크 모서리 용접', job: 'TK205_01-LD', interviewee: '정명장', interviewer: '이엔지니어', tags: ['#탱크'], daysAgo: 0, status: InterviewStatus.ready, isDownloaded: true),
-    (name: '탱크용접_시공도면.pdf', origin: _local, subject: '탱크 모서리 용접', job: 'TK205_01-LD', interviewee: '정명장', interviewer: '이엔지니어', tags: ['#탱크'], daysAgo: 0, status: InterviewStatus.ready, isDownloaded: true),
-    (name: '탱크용접_비드사진.jpg', origin: _local, subject: '탱크 모서리 용접', job: 'TK205_01-LD', interviewee: '정명장', interviewer: '이엔지니어', tags: ['#탱크'], daysAgo: 0, status: InterviewStatus.ready, isDownloaded: true),
+    (name: 'EX006_루트패스_용융풀_01.mp4', origin: _local, subject: '초층 처짐 방지', job: 'EX006_01-LD-C', interviewee: '김명장', interviewer: '이엔지니어', daysAgo: 0, status: InterviewStatus.ready, isDownloaded: true),
+    (name: 'EX006_루트패스_용융풀_02.mp4', origin: _server, subject: '초층 처짐 방지', job: 'EX006_01-LD-C', interviewee: '', interviewer: '이엔지니어', daysAgo: 0, status: InterviewStatus.unset, isDownloaded: false),
+    (name: '배관_취부단차_점검.jpg', origin: _local, subject: '취부 단차 판단', job: 'EX007_02-FT', interviewee: '', interviewer: '이엔지니어', daysAgo: 0, status: InterviewStatus.unset, isDownloaded: true),
+    (name: '블록조립_용접순서도.pdf', origin: _server, subject: '변형 최소화 순서', job: 'BL112_03-AS', interviewee: '박명장', interviewer: '최엔지니어', daysAgo: 2, status: InterviewStatus.ready, isDownloaded: true),
+    (name: '필렛용접_비드외관.jpg', origin: _local, subject: '비드 외관 판정', job: 'EX010_01-VT', interviewee: '김명장', interviewer: '최엔지니어', daysAgo: 2, status: InterviewStatus.sent, isDownloaded: true),
+    (name: '곡가공_선상가열.mp4', origin: _local, subject: '가열선 간격', job: 'HF201_01-LH', interviewee: '정명장', interviewer: '최엔지니어', daysAgo: 3, status: InterviewStatus.tagging, isDownloaded: true),
+    (name: '작업일지_6G시험편.txt', origin: _local, subject: '시험편 조건', job: 'EX006_02-QT', interviewee: '', interviewer: '이엔지니어', daysAgo: 3, status: InterviewStatus.unset, isDownloaded: true),
+    (name: '도장_막두께_불량.jpg', origin: _server, subject: '막두께 관리', job: 'PT330_01-CT', interviewee: '정명장', interviewer: '이엔지니어', daysAgo: 40, status: InterviewStatus.sent, isDownloaded: true),
+    (name: '축정렬_다이얼게이지.mp4', origin: _server, subject: '축 정렬 감각', job: 'MC410_01-AL', interviewee: '박명장', interviewer: '최엔지니어', daysAgo: 40, status: InterviewStatus.sent, isDownloaded: true),
+    (name: '배관_아이소도면_A12.pdf', origin: _local, subject: '배관 간섭 회피', job: 'PP120_04-IS', interviewee: '', interviewer: '이엔지니어', daysAgo: 40, status: InterviewStatus.unset, isDownloaded: true),
+    (name: '그라인딩_소리구분.mp4', origin: _local, subject: '연삭 소리 판단', job: 'EX011_01-GR', interviewee: '', interviewer: '이엔지니어', daysAgo: 40, status: InterviewStatus.unset, isDownloaded: true),
+    (name: '용접조건표_해설.txt', origin: _server, subject: '전류·전압 조정', job: '', interviewee: '', interviewer: '최엔지니어', daysAgo: 40, status: InterviewStatus.unset, isDownloaded: false),
+    (name: _PORTRAIT_FILE_NAME, origin: _local, subject: '탱크 모서리 용접', job: 'TK205_01-LD', interviewee: '정명장', interviewer: '이엔지니어', daysAgo: 0, status: InterviewStatus.ready, isDownloaded: true),
+    (name: '탱크용접_시공도면.pdf', origin: _local, subject: '탱크 모서리 용접', job: 'TK205_01-LD', interviewee: '정명장', interviewer: '이엔지니어', daysAgo: 0, status: InterviewStatus.ready, isDownloaded: true),
+    (name: '탱크용접_비드사진.jpg', origin: _local, subject: '탱크 모서리 용접', job: 'TK205_01-LD', interviewee: '정명장', interviewer: '이엔지니어', daysAgo: 0, status: InterviewStatus.ready, isDownloaded: true),
   ];
 
   static const List<ExpectedQuestion> _DEFAULT_QUESTIONS = [
@@ -155,7 +154,6 @@ class SampleData {
         job: sample.job,
         interviewer: sample.interviewer,
         interviewees: [if (sample.interviewee.isNotEmpty) sample.interviewee],
-        tags: sample.tags,
       ),
     );
   }
@@ -199,7 +197,6 @@ class SampleData {
         job: sample.job,
         interviewer: sample.interviewer,
         interviewees: files.first.defaults.interviewees,
-        tags: sample.tags,
       ),
     );
   }

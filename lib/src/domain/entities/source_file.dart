@@ -49,7 +49,6 @@ class FileDefaults {
   final String job;
   final String interviewer;
   final List<String> interviewees;
-  final List<String> tags;
 
   const FileDefaults({
     required this.title,
@@ -57,7 +56,6 @@ class FileDefaults {
     this.job = '',
     this.interviewer = '',
     this.interviewees = const [],
-    this.tags = const [],
   });
 }
 

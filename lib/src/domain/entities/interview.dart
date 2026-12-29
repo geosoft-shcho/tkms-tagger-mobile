@@ -28,7 +28,6 @@ class InterviewInfo {
   final String interviewer;
   final List<String> interviewees;
   final List<String> keywords;
-  final List<String> tags;
 
   const InterviewInfo({
     required this.title,
@@ -39,7 +38,6 @@ class InterviewInfo {
     this.interviewer = '',
     this.interviewees = const [],
     this.keywords = const [],
-    this.tags = const [],
   });
 
   bool get isComplete =>
@@ -54,7 +52,6 @@ class InterviewInfo {
     String? interviewer,
     List<String>? interviewees,
     List<String>? keywords,
-    List<String>? tags,
   }) =>
       InterviewInfo(
         title: title ?? this.title,
@@ -65,7 +62,6 @@ class InterviewInfo {
         interviewer: interviewer ?? this.interviewer,
         interviewees: interviewees ?? this.interviewees,
         keywords: keywords ?? this.keywords,
-        tags: tags ?? this.tags,
       );
 }
 

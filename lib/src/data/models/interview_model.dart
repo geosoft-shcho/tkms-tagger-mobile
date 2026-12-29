@@ -37,7 +37,6 @@ class InterviewModel {
         'interviewer': info.interviewer,
         'interviewees': info.interviewees,
         'keywords': info.keywords,
-        'tags': info.tags,
       };
 
   static InterviewInfo _infoToDomain(Map<String, dynamic> json) => InterviewInfo(
@@ -49,7 +48,6 @@ class InterviewModel {
         interviewer: json['interviewer'] as String,
         interviewees: _strings(json['interviewees']),
         keywords: _strings(json['keywords']),
-        tags: _strings(json['tags']),
       );
 
   static Map<String, dynamic> _fileToJson(SourceFile file) => {
@@ -70,7 +68,6 @@ class InterviewModel {
           'job': file.defaults.job,
           'interviewer': file.defaults.interviewer,
           'interviewees': file.defaults.interviewees,
-          'tags': file.defaults.tags,
         },
       };
 
@@ -95,7 +92,6 @@ class InterviewModel {
         job: defaults['job'] as String,
         interviewer: defaults['interviewer'] as String,
         interviewees: _strings(defaults['interviewees']),
-        tags: _strings(defaults['tags']),
       ),
     );
   }

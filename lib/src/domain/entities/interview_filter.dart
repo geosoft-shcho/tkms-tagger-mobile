@@ -1,7 +1,6 @@
 /// 인터뷰 목록을 거르는 기준
 enum FilterField {
   type('형식'),
-  tag('태그'),
   interviewee('답변자'),
   interviewer('질문자'),
   date('날짜'),

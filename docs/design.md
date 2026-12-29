@@ -38,7 +38,7 @@ lib/src/
 | `IconAction`, `ToolRow` | 이름 있는 아이콘 버튼(48dp 이상)과 폭을 나눠 갖는 한 줄 |
 | `NetBanner` | 통신 띠. 정상이면 아무것도 그리지 않는다. 누르면 전송으로 간다 |
 | `buildCardRows` | 전송의 카드를 폭에 맞춰 1~3열로 놓는다 |
-| `InterviewTable` | 인터뷰 목록의 표. 폰 세로는 이름·상태, 폭 600 이상은 답변자·날짜, 태블릿의 폭 840 이상은 주제·태그 열을 더 보인다 |
+| `InterviewTable` | 인터뷰 목록의 표. 폰 세로는 이름·상태, 폭 600 이상은 답변자·날짜, 태블릿의 폭 840 이상은 주제 열을 더 보인다 |
 | `SurfaceCard` | 내용을 묶는 면. 카드 모양은 여기서만 정한다 |
 | `StatusBadge` | 상태를 아이콘, 글자, 옅은 바탕으로 함께 보여준다 |
 | `AppDialog` | 세로로 든 폰은 아래에서 올라오는 시트, 그 밖에는 가운데 창. `footer`는 내용을 스크롤해도 아래에 남는다 |
@@ -216,7 +216,7 @@ message Metadata {
   string interviewer = 5; string interviewee = 6;   // 첫 번째 답변자
   repeated string interviewees = 7; string prepared_at = 8; optional string interviewed_at = 9;
   string tag_type = 10;                             // 항상 MANUAL
-  repeated string keywords = 11; repeated string tags = 12;
+  repeated string keywords = 11;
 }
 message ExpectedQuestion {
   string file_id = 1; string question = 2; bool is_default = 3;

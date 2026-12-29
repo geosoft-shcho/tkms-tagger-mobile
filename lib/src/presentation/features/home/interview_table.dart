@@ -16,7 +16,7 @@ enum _Layout {
   /// 이름, 답변자, 날짜, 상태
   medium,
 
-  /// 이름, 주제, 답변자, 태그, 날짜, 상태
+  /// 이름, 주제, 답변자, 날짜, 상태
   wide;
 
   /// 폰은 가로로 들어도 [medium]까지만 쓴다.
@@ -81,7 +81,6 @@ class InterviewTable extends StatelessWidget {
           name: title('이름'),
           subject: title('주제'),
           interviewees: title('답변자'),
-          tags: title('태그'),
           date: title('날짜'),
           status: title('상태'),
         ),
@@ -138,12 +137,10 @@ class InterviewTable extends StatelessWidget {
         detail: [
           if (interview.hasMultipleFiles) interview.typeSummary,
           if (layout == _Layout.narrow) ...[interviewees, date],
-          if (layout == _Layout.medium && info.tags.isNotEmpty) info.tags.join(' '),
         ].join(' · '),
       ),
       subject: value(info.subject),
       interviewees: value(interviewees),
-      tags: value(info.tags.join(' ')),
       date: value(date),
       status: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,7 +160,6 @@ class InterviewTable extends StatelessWidget {
     required Widget name,
     required Widget subject,
     required Widget interviewees,
-    required Widget tags,
     required Widget date,
     required Widget status,
   }) {
@@ -177,7 +173,6 @@ class InterviewTable extends StatelessWidget {
         if (isWide) Expanded(flex: 3, child: subject),
         if (layout != _Layout.narrow) ...[
           fixed(96, interviewees),
-          if (isWide) Expanded(flex: 3, child: tags),
           fixed(64, date),
         ],
         fixed(layout == _Layout.narrow ? 92 : 112, status),

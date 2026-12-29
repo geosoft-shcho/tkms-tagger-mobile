@@ -43,7 +43,6 @@ class SessionManifestModel {
         'interviewed_at': interview.interviewedAt == null ? null : _timestampOf(interview.interviewedAt!),
         'tag_type': 'MANUAL',
         'keywords': info.keywords,
-        'tags': info.tags,
       },
       'expected_questions': [
         for (final file in interview.files)

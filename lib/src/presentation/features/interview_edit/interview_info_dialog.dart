@@ -13,9 +13,6 @@ class InterviewInfoDialog extends StatelessWidget {
   static List<String> _splitKeywords(String text) =>
       [for (final word in text.split(',')) if (word.trim().isNotEmpty) word.trim()];
 
-  static List<String> _splitTags(String text) =>
-      [for (final word in text.split(RegExp(r'\s+'))) if (word.isNotEmpty) word];
-
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<InterviewEditViewModel>();
@@ -57,13 +54,6 @@ class InterviewInfoDialog extends StatelessWidget {
           placeholder: '쉼표로 구분',
           normalize: (text) => _splitKeywords(text).join(', '),
           onChanged: (text) => viewModel.didEditInfo((i) => i.copyWith(keywords: _splitKeywords(text))),
-        ),
-        _buildField(
-          label: '태그',
-          value: info.tags.join(' '),
-          placeholder: '#태그',
-          normalize: (text) => _splitTags(text).join(' '),
-          onChanged: (text) => viewModel.didEditInfo((i) => i.copyWith(tags: _splitTags(text))),
         ),
         PrimaryButton(label: '완료', onPressed: () => Navigator.of(context).pop()),
       ],

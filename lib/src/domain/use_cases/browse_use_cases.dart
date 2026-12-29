@@ -47,7 +47,6 @@ class BrowseUseCases {
     final info = interview.info;
     final values = switch (field) {
       FilterField.type => [for (final file in interview.files) file.type.label],
-      FilterField.tag => info.tags,
       FilterField.interviewee => info.interviewees,
       FilterField.interviewer => [info.interviewer],
       FilterField.date => _periodsOf(interview.date, now),
@@ -70,7 +69,6 @@ class BrowseUseCases {
       info.title,
       info.interviewer,
       ...info.interviewees,
-      ...info.tags,
       info.subject,
       for (final file in interview.files) file.name,
     ].join(' ').toLowerCase();

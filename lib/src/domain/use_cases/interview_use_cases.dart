@@ -217,7 +217,6 @@ class InterviewUseCases with Observable {
         job: defaults.job,
         interviewer: defaults.interviewer.isEmpty ? _interviewerName : defaults.interviewer,
         interviewees: defaults.interviewees,
-        tags: defaults.tags,
       ),
     );
     final undo = _Undo('인터뷰에서 파일을 뺐습니다', [interview], [separated.id], _openId, fileId);

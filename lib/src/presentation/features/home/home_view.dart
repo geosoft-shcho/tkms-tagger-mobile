@@ -71,7 +71,7 @@ class HomeView extends StatelessWidget {
                     value: viewModel.filter.query,
                     onChanged: viewModel.didChangeQuery,
                     semanticsLabel: '검색',
-                    placeholder: '파일명, 태그, 인물 검색',
+                    placeholder: '파일명, 인물 검색',
                     prefixIcon: FluentIcons.search,
                   ),
                 ),

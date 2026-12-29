@@ -41,10 +41,8 @@ void main() {
     }
   });
 
-  test('질문자, 태그, 주제, 작업으로 거르고 빈 값은 미지정으로 찾는다', () {
+  test('질문자, 주제, 작업으로 거르고 빈 값은 미지정으로 찾는다', () {
     expect(options(FilterField.interviewer), unorderedEquals(['이엔지니어', '최엔지니어']));
-    expect(found({FilterField.tag: {'#변형'}}), 2);
-    expect(found({FilterField.tag: {InterviewFilter.UNASSIGNED}}), 1);
     expect(found({FilterField.subject: {'초층 처짐 방지'}}), 2);
     expect(found({FilterField.job: {InterviewFilter.UNASSIGNED}}), 1);
     expect(options(FilterField.job).last, InterviewFilter.UNASSIGNED);
@@ -58,14 +56,14 @@ void main() {
   });
 
   test('값을 다시 고르면 빠지고, 값을 지워도 검색어는 남는다', () {
-    final filter = const InterviewFilter(query: '용접').toggle(FilterField.tag, '#탱크').toggle(FilterField.type, 'PDF');
+    final filter = const InterviewFilter(query: '용접').toggle(FilterField.interviewee, '정명장').toggle(FilterField.type, 'PDF');
     expect(filter.valueCount, 2);
-    expect(filter.toggle(FilterField.tag, '#탱크').valuesByField.keys, [FilterField.type]);
+    expect(filter.toggle(FilterField.interviewee, '정명장').valuesByField.keys, [FilterField.type]);
     expect(filter.withoutValues().query, '용접');
     expect(filter.withoutValues().valueCount, 0);
   });
 
-  test('묶인 다른 파일의 이름, 태그, 인물로도 찾는다', () {
+  test('묶인 다른 파일의 이름과 인물로도 찾는다', () {
     expect(found({}, query: '탱크용접_시공도면'), 1);
     expect(found({}, query: ' ex006 '), 2);
     expect(found({}, query: '정명장'), 3);
