@@ -20,6 +20,7 @@ import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
 import 'package:tkms_tagger/src/presentation/core/media/answer_recorder.dart';
 import 'package:tkms_tagger/src/presentation/core/media/media_player.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_buttons.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/app_menu_bar.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
 import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
 import 'package:tkms_tagger/src/presentation/tagger_app.dart';
@@ -161,6 +162,11 @@ class AppHarness {
       find.byWidgetPredicate((w) => (w is IconAction && w.name == name) || (w is PickerButton && w.name == name));
 
   Future<void> tapNamed(String name) => tap(named(name));
+
+  /// 하단이나 왼쪽 메뉴의 항목
+  Finder menu(AppMenu menu) => find.descendant(of: find.byType(AppMenuBar), matching: find.text(menu.label));
+
+  Future<void> tapMenu(AppMenu item) => tap(menu(item));
 
   /// 파일 전환 줄의 목록에서 고른 것과 같다.
   Future<void> selectFile(String fileId) async {

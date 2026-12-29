@@ -263,7 +263,7 @@ extension AppThemeContext on BuildContext {
   /// 배지와 아이콘 버튼에 붙는 작은 이름
   TextStyle get labelStyle => _smallStyle(typeScale.label);
 
-  /// 단계 탭의 이름
+  /// 단계 탭과 하단 메뉴의 이름
   TextStyle get navStyle => _smallStyle(typeScale.nav);
 
   TextStyle _smallStyle((double, double) type) =>
@@ -276,6 +276,14 @@ extension AppThemeContext on BuildContext {
         fontFeatures: const [FontFeature.tabularFigures()],
       );
 
-  /// 폰은 세로로 고정하고, 태블릿은 돌려 쓴다.
   bool get isPhone => MediaQuery.sizeOf(this).shortestSide < AppSizes.MEDIUM_WIDTH;
+
+  /// 가로로 든 화면. 앱 메뉴를 아래 대신 왼쪽에 둔다.
+  bool get isLandscape {
+    final size = MediaQuery.sizeOf(this);
+    return size.width > size.height && size.width >= AppSizes.MEDIUM_WIDTH;
+  }
+
+  /// 폰을 가로로 든 화면. 태블릿 가로처럼 두 단으로 놓되, 높이가 낮아 위아래 줄을 줄인다.
+  bool get isPhoneLandscape => isPhone && MediaQuery.sizeOf(this).width >= AppSizes.MEDIUM_WIDTH;
 }

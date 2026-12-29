@@ -38,7 +38,7 @@ class ReplayView extends StatelessWidget {
     final file = viewModel.openedFile;
     return OrientationGuard(
       isActive: viewModel.isActive,
-      canRotate: file != null && file.type == MediaType.video,
+      canEnterFullscreen: file != null && file.type == MediaType.video,
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
         step: AppStep.replay,
@@ -152,11 +152,8 @@ class ReplayView extends StatelessWidget {
   Widget _buildFooter(BuildContext context, ReplayViewModel viewModel, Interview interview) {
     final notice = viewModel.savedNotice, remainingCount = interview.remainingQuestionCount;
     final durationMs = interview.annotations.fold(0, (sum, a) => sum + a.durationMs);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSizes.GAP_S,
-      children: [
+    return ScreenFooter(
+      notes: [
         Wrap(
           spacing: AppSizes.GAP_S,
           runSpacing: AppSizes.GAP_XS,
@@ -176,8 +173,8 @@ class ReplayView extends StatelessWidget {
           ],
         ),
         if (notice.isNotEmpty) Text(notice, style: context.typography.caption),
-        PrimaryButton(label: viewModel.sendLabel, onPressed: () => _handleSend(context, viewModel, interview)),
       ],
+      button: PrimaryButton(label: viewModel.sendLabel, onPressed: () => _handleSend(context, viewModel, interview)),
     );
   }
 
@@ -311,12 +308,15 @@ class _AnswerDetail extends StatelessWidget {
       rois: viewModel.visibleRois,
       onEnterFullscreen: onEnterFullscreen,
     );
+    final answerMedia = _AnswerMedia(viewModel: viewModel, annotation: annotation);
     final answer = ClipRRect(
       borderRadius: BorderRadius.circular(AppSizes.RADIUS_M),
-      child: AspectRatio(
-        aspectRatio: annotation.mode == RecordMode.audio ? 5 : MediaFrame.DEFAULT_ASPECT_RATIO,
-        child: _AnswerMedia(viewModel: viewModel, annotation: annotation),
-      ),
+      child: context.isPhoneLandscape && annotation.mode != RecordMode.audio
+          ? SizedBox(height: MediaFrame.phoneLandscapeHeightOf(context), child: answerMedia)
+          : AspectRatio(
+              aspectRatio: annotation.mode == RecordMode.audio ? 5 : MediaFrame.DEFAULT_ASPECT_RATIO,
+              child: answerMedia,
+            ),
     );
     if (MediaQuery.sizeOf(context).width < AppSizes.MEDIUM_WIDTH) {
       return Column(

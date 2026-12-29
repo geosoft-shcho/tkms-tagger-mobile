@@ -28,8 +28,8 @@ class PrimaryButton extends StatelessWidget {
       _ => isRecording ? palette.onRecording : palette.onPrimary,
     };
     return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: AppSizes.PRIMARY_BUTTON,
+      constraints: BoxConstraints(
+        minHeight: context.isPhoneLandscape ? AppSizes.TOUCH : AppSizes.PRIMARY_BUTTON,
         minWidth: double.infinity,
       ),
       child: Button(

@@ -65,7 +65,7 @@ class ExitFullscreenAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconAction(
         icon: FluentIcons.back_to_window,
-        name: context.isPhone ? '세로 화면으로 돌아가기' : '전체 화면 끝내기',
+        name: '전체 화면 끝내기',
         onPressed: onExit,
       );
 }

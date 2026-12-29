@@ -16,28 +16,32 @@ lib/src/
 
 - 화면마다 ViewModel이 하나 있고, ViewModel은 UseCase만 부른다. 화면 이동은 `AppCoordinator`가 맡는다.
 - 화면이 함께 쓰는 상태는 UseCase가 가진다. 인터뷰 목록과 열어 둔 인터뷰는 `InterviewUseCases`, 전송은 `TransferUseCases`, 통신 상황은 `NetworkUseCases`다. 바뀌면 `Observable`로 알리고 ViewModel이 화면을 다시 그린다. 목록은 `InterviewFilter` 하나를 받는 `BrowseUseCases.find`로만 조회한다.
-- 업무 화면 4개는 `StatefulShellRoute.indexedStack`이라 오가도 입력이 남는다. 화면을 떠나면 `StepViewModel.didLeave`에서 재생기와 카메라를 놓는다.
+- 메뉴는 `인터뷰 / 전송 / 내 정보` 3개(`AppMenu`)이고, 업무 화면 4개(`AppStep`)는 모두 인터뷰에 든다. 전송이나 내 정보에서 인터뷰로 돌아오면 `AppCoordinator`가 보던 업무 화면을 연다. 두 화면은 앱 전체 상태만 보여주므로 `AppViewModel`을 쓴다.
+- 업무 화면 4개와 전송, 내 정보는 `StatefulShellRoute.indexedStack`이라 오가도 입력이 남는다. 화면을 떠나면 `StepViewModel.didLeave`에서 재생기와 카메라를 놓는다.
 - 서버를 붙일 때는 `core/di/dependencies.dart`의 `registerRepositories`에서 구현만 바꾼다.
 
 ## 공통 컴포넌트
 
 | 컴포넌트 | 역할 |
 |---|---|
-| `ScreenFrame` | 업무 화면의 틀. 상단, 단계 탭, 통신 띠, 본문, 강조 버튼. 녹화 중에는 상단과 탭 대신 녹화 시간 줄을 둔다 |
-| `AppHeader`, `InterviewHeader`, `StepTabs` | 목록의 상단(로고, 이름, 계정), 인터뷰의 상단(목록으로, 제목, 메뉴)과 `준비 / 녹화 / 확인·전송` 탭 |
+| `ScreenFrame` | 로그인한 뒤 모든 화면의 틀. 상단, 단계 탭, 통신 띠, 본문, 강조 버튼, 앱 메뉴. 녹화 중에는 상단과 탭 대신 녹화 시간 줄을 둔다 |
+| `AppMenuBar` | 앱 메뉴. 세로는 아래, 가로는 왼쪽에 둔다. 녹화 중에는 흐리게 두고 누를 수 없으며, 글자를 입력하는 동안 아래 메뉴는 숨긴다. 전송의 숫자는 다 보내지 못한 인터뷰 수이고, 실패가 있으면 빨강이다 |
+| `AppHeader`, `InterviewHeader`, `StepTabs` | 목록·전송·내 정보의 상단(로고, 이름), 인터뷰의 상단(목록으로, 제목, 메뉴)과 `준비 / 녹화 / 확인·전송` 탭. 가로로 든 폰에서는 제목과 탭이 한 줄이다 |
 | `MediaFrame` | 동영상·PDF·이미지·텍스트 뷰어. 원본 비율을 지키고 부위를 콘텐츠 기준 0~1 좌표로 그린다 |
-| `OrientationGuard` | 허용 방향과 가로 전체 화면 |
+| `ScreenFooter` | 화면 아래의 안내, 보조 버튼, 강조 버튼. 가로로 든 폰에서는 한 줄에 둔다 |
+| `OrientationGuard` | 녹화 중 방향 고정과 동영상 가로 전체 화면. 그 밖에는 모든 방향을 허용한다 |
 | `AccordionList` | 하나만 펼쳐지는 답변 목록 |
 | `FileSwitcher`, `SwipeArea` | 준비 화면의 파일 전환 줄, 그리고 미리보기·원본·질문 카드를 밀어 넘기기 |
 | `PlaybackRow`, `PageActions` | 재생 버튼·막대·시간 한 줄, 문서의 쪽 넘기기 한 줄 |
 | `PickerButton`, `RowButton`, `LinkButton` | 지금 값을 보여주고 시트나 도구를 여는 버튼, 제목과 설명이 있는 목록 한 줄, 카드 제목 옆 글자 버튼 |
 | `interview_edit/` | 준비·녹화·확인·전송 어디서나 여는 인터뷰 메뉴, 정보, 파일 편집 시트 |
 | `IconAction`, `ToolRow` | 이름 있는 아이콘 버튼(48dp 이상)과 폭을 나눠 갖는 한 줄 |
-| `NetBanner` | 통신 띠. 정상이면 아무것도 그리지 않는다 |
+| `NetBanner` | 통신 띠. 정상이면 아무것도 그리지 않는다. 누르면 전송으로 간다 |
+| `buildCardRows` | 전송의 카드를 폭에 맞춰 1~3열로 놓는다 |
 | `InterviewTable` | 인터뷰 목록의 표. 폰 세로는 이름·상태, 폭 600 이상은 답변자·날짜, 태블릿의 폭 840 이상은 주제·태그 열을 더 보인다 |
 | `SurfaceCard` | 내용을 묶는 면. 카드 모양은 여기서만 정한다 |
 | `StatusBadge` | 상태를 아이콘, 글자, 옅은 바탕으로 함께 보여준다 |
-| `AppDialog` | 폰은 아래에서 올라오는 시트, 태블릿은 가운데 창. `footer`는 내용을 스크롤해도 아래에 남는다 |
+| `AppDialog` | 세로로 든 폰은 아래에서 올라오는 시트, 그 밖에는 가운데 창. `footer`는 내용을 스크롤해도 아래에 남는다 |
 
 ## 웹 개발용 실행
 
@@ -78,9 +82,9 @@ lib/src/
   | 본문, 입력란, 카드 제목 (`body`) | 16/24 | 18/26 |
   | 보조 설명, 시간 (`caption`) | 14/20 | 16/24 |
   | 배지, 아이콘 이름 (`label`) | 13/18 | 14/20 |
-  | 단계 탭 (`nav`) | 14/20 | 16/24 |
+  | 단계 탭과 앱 메뉴 (`nav`) | 14/20 | 16/24 |
 
-- **간격** 4·8·12·16·24, **모서리** 8(배지)·12(버튼, 칩, 입력란)·16(카드, 대화상자)·원(계정).
+- **간격** 4·8·12·16·24, **모서리** 8(배지)·12(버튼, 칩, 입력란)·16(카드, 대화상자)·원(배지, 메뉴의 고른 표시).
 - **깊이**: 카드 1단계, 대화상자와 안내 띠 2단계. 어두운 화면은 그림자 없이 면의 색으로 구분한다.
 - **버튼 상태**는 `AppPalette.createButtonStyle` 한 곳에서 정한다. 누르면 어두워지고, 비활성은 투명하게 만들지 않고 `sub` 글자로 읽히게 둔다.
 - **움직임**은 180ms다. 기기의 `동작 줄이기`를 켜면 0이 된다.

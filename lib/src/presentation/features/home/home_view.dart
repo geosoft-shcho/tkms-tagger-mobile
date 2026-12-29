@@ -27,7 +27,7 @@ class HomeView extends StatelessWidget {
     final viewModel = context.watch<HomeViewModel>();
     return OrientationGuard(
       isActive: viewModel.isActive,
-      canRotate: false,
+      canEnterFullscreen: false,
       fullscreenBuilder: (_, _) => const SizedBox.shrink(),
       builder: (context, _) => ScreenFrame(
         step: AppStep.home,
@@ -37,10 +37,12 @@ class HomeView extends StatelessWidget {
     );
   }
 
-  Widget _buildFooter(BuildContext context, HomeViewModel viewModel) => PrimaryButton(
-        icon: FluentIcons.add,
-        label: '새 인터뷰',
-        onPressed: viewModel.isLoading ? null : () => startAddFiles(context),
+  Widget _buildFooter(BuildContext context, HomeViewModel viewModel) => ScreenFooter(
+        button: PrimaryButton(
+          icon: FluentIcons.add,
+          label: '새 인터뷰',
+          onPressed: viewModel.isLoading ? null : () => startAddFiles(context),
+        ),
       );
 
   Widget _buildBody(BuildContext context, HomeViewModel viewModel) => LayoutBuilder(

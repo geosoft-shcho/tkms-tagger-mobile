@@ -13,7 +13,16 @@ class StepTabs extends StatelessWidget {
   final int answerCount;
   final ValueChanged<AppStep> onTap;
 
-  const StepTabs({super.key, required this.current, required this.answerCount, required this.onTap});
+  /// 상단 줄 안에 놓으면 그 줄의 나눔선을 쓴다.
+  final bool hasBorder;
+
+  const StepTabs({
+    super.key,
+    required this.current,
+    required this.answerCount,
+    required this.onTap,
+    this.hasBorder = true,
+  });
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -23,7 +32,7 @@ class StepTabs extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: context.palette.surface,
-            border: Border(bottom: BorderSide(color: context.palette.line, width: AppSizes.BORDER)),
+            border: hasBorder ? Border(bottom: BorderSide(color: context.palette.line, width: AppSizes.BORDER)) : null,
           ),
           child: IntrinsicHeight(
             child: Row(

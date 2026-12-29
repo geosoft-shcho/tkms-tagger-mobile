@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../domain/use_cases/auth_use_cases.dart';
 import '../core/di/dependencies.dart';
+import '../features/account/account_view.dart';
 import '../features/add_files/add_files_view_model.dart';
 import '../features/auth/login_view.dart';
 import '../features/auth/login_view_model.dart';
@@ -17,9 +18,10 @@ import '../features/replay/replay_view_model.dart';
 import '../features/splash/splash_view.dart';
 import '../features/studio/studio_view.dart';
 import '../features/studio/studio_view_model.dart';
+import '../features/transfer/transfer_view.dart';
 import 'app_coordinator.dart';
 
-/// 로그인 여부에 따라 첫 화면을 정하고, 업무 화면 4개는 상태를 유지한 채 오간다.
+/// 로그인 여부에 따라 첫 화면을 정하고, 업무 화면 4개와 전송, 내 정보는 상태를 유지한 채 오간다.
 GoRouter createAppRouter() {
   final authUseCases = locator<AuthUseCases>();
   final coordinator = locator<AppCoordinator>();
@@ -76,6 +78,8 @@ GoRouter createAppRouter() {
             (_) => ReplayViewModel(locator(), locator(), locator(), locator(), locator(), locator()),
             const ReplayView(),
           ),
+          _createMenuBranch(AppMenu.transfer, const TransferView()),
+          _createMenuBranch(AppMenu.account, const AccountView()),
         ],
       ),
     ],
@@ -97,6 +101,11 @@ StatefulShellBranch _createBranch<T extends ChangeNotifier>(AppStep step, Create
           ),
         ),
       ],
+    );
+
+/// 앱 전체 상태만 보여주는 화면. 따로 둘 ViewModel이 없다.
+StatefulShellBranch _createMenuBranch(AppMenu menu, Widget view) => StatefulShellBranch(
+      routes: [GoRoute(path: menu.path, pageBuilder: (context, state) => NoTransitionPage(child: view))],
     );
 
 String? _redirect(AuthUseCases authUseCases, AppCoordinator coordinator, String path) {

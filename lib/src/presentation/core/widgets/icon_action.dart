@@ -28,9 +28,6 @@ class IconAction extends StatelessWidget {
   /// 카드 안의 메뉴처럼 바탕 없이 아이콘만 둘 때 끈다.
   final bool hasFill;
 
-  /// 계정처럼 둥근 버튼
-  final bool isRound;
-
   const IconAction({
     super.key,
     required this.icon,
@@ -42,7 +39,6 @@ class IconAction extends StatelessWidget {
     this.count = 0,
     this.isFilled = false,
     this.hasFill = true,
-    this.isRound = false,
   });
 
   @override
@@ -76,7 +72,7 @@ class IconAction extends StatelessWidget {
               foreground: foreground,
               // 누를 수 없는 버튼은 바탕을 없애 누를 수 있는 버튼과 구분한다.
               disabledFill: transparent,
-              radius: isRound ? AppSizes.RADIUS_FULL : AppSizes.RADIUS_M,
+              radius: AppSizes.RADIUS_M,
               padding: const EdgeInsets.symmetric(horizontal: 2, vertical: AppSizes.GAP_XS),
             ),
             icon: Opacity(opacity: isEnabled ? 1 : 0.6, child: _buildContent(context, foreground)),
@@ -113,21 +109,26 @@ class IconAction extends StatelessWidget {
 class CountBadge extends StatelessWidget {
   final int count;
 
-  const CountBadge(this.count, {super.key});
+  /// 확인할 문제가 있을 때 빨강을 쓴다.
+  final bool isError;
+
+  const CountBadge(this.count, {super.key, this.isError = false});
 
   @override
   Widget build(BuildContext context) => Container(
         constraints: const BoxConstraints(minWidth: 18),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
         decoration: BoxDecoration(
-          color: context.palette.primary,
+          color: isError ? context.palette.recording : context.palette.primary,
           border: Border.all(color: context.palette.surface),
           borderRadius: BorderRadius.circular(AppSizes.RADIUS_FULL),
         ),
         child: Text(
           '$count',
           textAlign: TextAlign.center,
-          style: context.labelStyle.copyWith(color: context.palette.onPrimary),
+          style: context.labelStyle.copyWith(
+            color: isError ? context.palette.onRecording : context.palette.onPrimary,
+          ),
         ),
       );
 }

@@ -35,7 +35,7 @@ class MetadataView extends StatelessWidget {
     }
     return OrientationGuard(
       isActive: viewModel.isActive,
-      canRotate: viewModel.file.type == MediaType.video,
+      canEnterFullscreen: viewModel.file.type == MediaType.video,
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
         step: AppStep.metadata,
@@ -209,14 +209,9 @@ class MetadataView extends StatelessWidget {
         ),
       ];
 
-  Widget _buildFooter(BuildContext context, MetadataViewModel viewModel) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSizes.GAP_S,
-        children: [
-          Text(viewModel.startSummary, style: context.typography.caption),
-          PrimaryButton(label: '인터뷰 시작', onPressed: viewModel.canStart ? viewModel.didTapStart : null),
-        ],
+  Widget _buildFooter(BuildContext context, MetadataViewModel viewModel) => ScreenFooter(
+        notes: [Text(viewModel.startSummary, style: context.typography.caption)],
+        button: PrimaryButton(label: '인터뷰 시작', onPressed: viewModel.canStart ? viewModel.didTapStart : null),
       );
 
   Widget _buildFullscreen(BuildContext context, MetadataViewModel viewModel, VoidCallback onExit) {

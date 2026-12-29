@@ -13,6 +13,8 @@ import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
 import 'package:tkms_tagger/src/presentation/core/themes/app_theme.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_buttons.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_header.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/app_menu_bar.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/net_banner.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/step_tabs.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
 import 'package:tkms_tagger/src/presentation/features/home/interview_table.dart';
@@ -40,7 +42,9 @@ void main() {
     app.auth.loginFailure = null;
     await app.tap(find.widgetWithText(Button, '로그인'));
     expect(app.coordinator.currentStep.value, AppStep.home);
-    await app.tapNamed('계정: 이엔지니어');
+    await app.tapMenu(AppMenu.account);
+    expect(find.text('이엔지니어'), findsOneWidget);
+    expect(find.text('파일 3개, 2KB'), findsOneWidget);
     await app.tapText('로그아웃');
     expect(app.coordinator.currentStep.value, isNull);
   });
@@ -97,12 +101,11 @@ void main() {
     expect(app.coordinator.currentStep.value, AppStep.metadata);
   });
 
-  appTest('목록은 로고와 계정을, 인터뷰 화면은 제목과 단계 탭을 보여주고, 녹화 중에는 시간만 남긴다', (app) async {
+  appTest('목록은 로고와 화면 이름을, 인터뷰 화면은 제목과 단계 탭을 보여주고, 녹화 중에는 시간만 남긴다', (app) async {
     await app.start();
     final home = find.byType(AppHeader).hitTestable();
     expect(find.descendant(of: home, matching: find.text('인터뷰')), findsOneWidget);
     expect(find.descendant(of: home, matching: find.byType(Image)), findsOneWidget);
-    expect(app.named('계정: 이엔지니어').hitTestable(), findsOneWidget);
     await app.open(AppStep.studio);
     final title = app.interviewUseCases.openInterview!.info.title;
     for (final step in StepTabs.STEPS) {
@@ -138,19 +141,103 @@ void main() {
     expect(app.interviewUseCases.currentFile!.id, interview.files.last.id);
   });
 
-  appTest('인터뷰 메뉴에서 계정을 열고, 답변이 있는 확인·전송에서는 전송 데이터를 본다', (app) async {
+  appTest('답변이 있으면 인터뷰 메뉴에서 전송 데이터를 본다', (app) async {
     await app.start();
     await app.open(AppStep.studio);
     await app.tapNamed('인터뷰 메뉴');
     expect(find.text('전송 데이터 보기'), findsNothing);
-    await app.tapText('계정: 이엔지니어');
-    expect(find.text('로그아웃'), findsOneWidget);
     await app.tapNamed('닫기');
     await app.record();
     await app.open(AppStep.replay);
     await app.tapNamed('인터뷰 메뉴');
     await app.tapText('전송 데이터 보기');
     expect(find.text('전송 데이터'), findsOneWidget);
+  });
+
+  appTest('메뉴는 로그인한 뒤 모든 화면에 보이고, 글자를 입력하는 동안에는 가리지 않게 숨긴다', (app) async {
+    await app.start();
+    for (final step in AppStep.values) {
+      await app.open(step);
+      for (final menu in AppMenu.values) {
+        expect(app.menu(menu).hitTestable(), findsOneWidget, reason: '${step.label} ${menu.label}');
+      }
+    }
+    await app.open(AppStep.home);
+    app.tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await app.settle();
+    expect(find.byType(AppMenuBar).hitTestable(), findsNothing);
+  });
+
+  appTest('다른 메뉴를 보고 돌아오면 저장한 녹화 화면이 그대로고, 한 번 더 누르면 목록으로 간다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    await app.record();
+    expect(find.text('답변을 저장했습니다.').hitTestable(), findsOneWidget);
+    await app.tapMenu(AppMenu.transfer);
+    expect(app.coordinator.currentStep.value, isNull);
+    expect(app.coordinator.currentMenu.value, AppMenu.transfer);
+    await app.tapMenu(AppMenu.account);
+    await app.tapMenu(AppMenu.interviews);
+    expect(app.coordinator.currentStep.value, AppStep.studio);
+    expect(find.text('답변을 저장했습니다.').hitTestable(), findsOneWidget);
+    await app.tapMenu(AppMenu.interviews);
+    expect(app.coordinator.currentStep.value, AppStep.home);
+    await app.tapMenu(AppMenu.account);
+    await app.tester.binding.handlePopRoute();
+    await app.settle();
+    expect(app.coordinator.currentStep.value, AppStep.home);
+  });
+
+  appTest('녹화 중에는 메뉴를 눌러도 녹화가 이어진다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    await app.tapText('녹화 시작');
+    await app.tester.tap(app.menu(AppMenu.transfer).hitTestable(), warnIfMissed: false);
+    await app.settle();
+    expect(app.coordinator.currentStep.value, AppStep.studio);
+    expect(find.textContaining('녹화 중 0').hitTestable(), findsOneWidget);
+    await app.tapText('녹화 끝내기');
+  });
+
+  appTest('통신이 정상이어도 전송에서 진행 상황을 보고, 다 보내면 비어 있다고 알린다', (app) async {
+    await app.start();
+    await app.tapMenu(AppMenu.transfer);
+    expect(find.text('기다리는 전송이 없습니다'), findsOneWidget);
+    await app.tapMenu(AppMenu.interviews);
+    await app.open(AppStep.studio);
+    await app.record();
+    await app.tapMenu(AppMenu.transfer);
+    expect(app.networkUseCases.condition, NetCondition.normal);
+    expect(find.textContaining('올리는 중'), findsOneWidget);
+    expect(find.byType(ProgressBar), findsOneWidget);
+    final menuBar = app.tester.widget<AppMenuBar>(find.byType(AppMenuBar).hitTestable());
+    expect((menuBar.transferCount, menuBar.hasFailure), (1, false));
+    app.transfer.finish((_) => true);
+    await app.settle();
+    expect(find.text('기다리는 전송이 없습니다'), findsOneWidget);
+  });
+
+  appTest('통신 띠를 누르면 전송으로 가고, 서버가 거부한 인터뷰를 확인하러 간다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    await app.record();
+    await app.causeCondition(NetCondition.rejected);
+    await app.tap(find.byType(NetBanner));
+    expect(app.coordinator.currentMenu.value, AppMenu.transfer);
+    await app.tapText('확인하기');
+    expect(app.coordinator.currentStep.value, AppStep.replay);
+    expect(app.interviewUseCases.openInterview!.id, BUNDLE_ID);
+  });
+
+  appTest('전송 화면의 통신 띠는 서버에 닿지 않을 때 눌러 다시 확인한다', (app) async {
+    await app.start();
+    await app.causeCondition(NetCondition.serverUnreachable);
+    await app.tapMenu(AppMenu.transfer);
+    await app.elapse(NetSnapshot.MIN_HOLD);
+    app.network.response = const Duration(milliseconds: 20);
+    await app.tap(find.byType(NetBanner));
+    expect(app.networkUseCases.condition, isNot(NetCondition.serverUnreachable));
+    expect(app.coordinator.currentMenu.value, AppMenu.transfer);
   });
 
   appTest('아이콘 버튼은 이름이 있고 48dp보다 작지 않다', (app) async {

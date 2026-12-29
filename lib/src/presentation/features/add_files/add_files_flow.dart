@@ -118,7 +118,7 @@ class _AddDialog extends StatelessWidget {
       (FluentIcons.video, '동영상 촬영', _AddChoice.video),
       (FluentIcons.server, '서버에서 고르기', _AddChoice.server),
     ];
-    const columnCount = 2;
+    final columnCount = context.isPhoneLandscape ? 3 : 2;
     return AppDialog(
       title: isForOpenInterview ? '이 인터뷰에 파일 추가' : '새 인터뷰',
       children: [

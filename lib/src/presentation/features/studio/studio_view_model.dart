@@ -229,8 +229,11 @@ class StudioViewModel extends StepViewModel {
     _loadedFileKey = null;
   }
 
-  /// 같은 질문을 준비하던 중이면 구간과 부위를 그대로 둔다.
-  bool get _canKeepWork => _loadedInterviewId == interview!.id && _workFileId == file.id && _phase == RecordPhase.idle;
+  /// 같은 질문을 준비하던 중이면 구간과 부위를 그대로 둔다. 다른 메뉴를 보고 왔으면 저장한 화면도 그대로 둔다.
+  bool get _canKeepWork =>
+      _loadedInterviewId == interview!.id &&
+      _workFileId == file.id &&
+      (_phase == RecordPhase.idle || (isDone && coordinator.isReturningFromMenu));
 
   String? _workFileId;
 

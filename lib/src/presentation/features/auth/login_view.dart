@@ -28,7 +28,7 @@ class _LoginViewState extends State<LoginView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    OrientationGuard.applyDefault(isPhone: context.isPhone);
+    OrientationGuard.allowAll();
   }
 
   @override

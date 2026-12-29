@@ -28,6 +28,7 @@ class AppViewModel extends ChangeNotifier {
   final List<StreamSubscription<void>> _subscriptions = [];
   late final AppLifecycleListener _lifecycleListener;
   String? _message;
+  StorageUsage? _usage;
   Object? _lastUndoToken;
   Timer? _messageTimer;
   Timer? _undoTimer;
@@ -76,7 +77,8 @@ class AppViewModel extends ChangeNotifier {
             (interview, uploads),
       ];
 
-  Future<StorageUsage> measureUsage() => _interviewUseCases.measureUsage();
+  /// 내 정보를 열 때마다 다시 잰다. 재기 전에는 null
+  StorageUsage? get usage => _usage;
 
   Future<void> start() => _authUseCases.restore();
 
@@ -87,6 +89,25 @@ class AppViewModel extends ChangeNotifier {
       _message = null;
       notifyListeners();
     });
+    notifyListeners();
+  }
+
+  /// 서버가 받지 않아 확인이 필요한 인터뷰인지
+  bool hasFailed(Interview interview, List<Upload> uploads) =>
+      interview.status == InterviewStatus.failed || uploads.any((u) => u.status == UploadStatus.rejected);
+
+  /// 인터뷰 안에서 인터뷰를 한 번 더 누르면 목록으로 간다.
+  void didTapMenu(AppMenu menu) {
+    if (menu == AppMenu.interviews && _coordinator.currentStep.value != null) {
+      _coordinator.go(AppStep.home);
+    } else {
+      _coordinator.goToMenu(menu);
+    }
+    if (menu == AppMenu.account) unawaited(_measureUsage());
+  }
+
+  Future<void> _measureUsage() async {
+    _usage = await _interviewUseCases.measureUsage();
     notifyListeners();
   }
 
@@ -110,12 +131,11 @@ class AppViewModel extends ChangeNotifier {
     _coordinator.go(step);
   }
 
-  /// 앞 단계로 간다. 첫 화면이면 false
-  bool didTapBack() {
+  /// 앞 단계로 간다. 전송과 내 정보에서는 보던 인터뷰 화면으로 간다.
+  void didTapBack() {
     final step = _coordinator.currentStep.value;
-    if (step == null || step == AppStep.home) return false;
-    _coordinator.go(AppStep.values[step.index - 1]);
-    return true;
+    if (step == null) return _coordinator.goToMenu(AppMenu.interviews);
+    if (step != AppStep.home) _coordinator.go(AppStep.values[step.index - 1]);
   }
 
   Future<void> didTapUndo() => _interviewUseCases.undo();
@@ -140,6 +160,7 @@ class AppViewModel extends ChangeNotifier {
   }
 
   void _handleAuthChange() {
+    if (user == null) _usage = null;
     unawaited(_syncSession());
     notifyListeners();
   }

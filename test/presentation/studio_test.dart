@@ -157,13 +157,22 @@ void main() {
     await app.settle();
     expect(app.interviewUseCases.currentFile!.name, name);
     expect(app.named('전체 화면').hitTestable(), findsNothing);
+    expect(app.orientations.last, ['DeviceOrientation.portraitUp']);
+    await app.tapText('녹화 끝내기');
+    expect(app.orientations.last, isEmpty);
+  });
+
+  appTest('폰을 가로로 들고 녹화하면 끝낼 때까지 가로로 고정한다', (app) async {
+    await openStudio(app);
     app.resize(const Size(800, 360));
     await app.settle();
-    app.tester.takeException();
-    expect(app.orientations.last, ['DeviceOrientation.portraitUp']);
-    app.resize(const Size(412, 1600));
-    await app.settle();
+    await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    expect(app.orientations.last, ['DeviceOrientation.landscapeLeft', 'DeviceOrientation.landscapeRight']);
+    expect(app.tester.takeException(), isNull);
     await app.tapText('녹화 끝내기');
+    expect(app.orientations.last, isEmpty);
+    expect(app.interviewUseCases.openInterview!.annotations, hasLength(1));
   });
 
   appTest('카메라를 쓸 수 없으면 음성만 녹음할 수 있다', (app) async {
@@ -245,7 +254,7 @@ void main() {
     expect(app.interviewUseCases.currentFile!.id, files[1].id);
   });
 
-  appTest('가로 전체 화면을 오가도 위치, 재생, 구간, 부위가 그대로이고 재생기를 새로 만들지 않는다', (app) async {
+  appTest('화면을 돌려도 위치, 재생, 구간, 부위가 그대로이고 재생기를 새로 만들지 않는다', (app) async {
     await app.start();
     await app.open(AppStep.studio);
     final studio = studioOf(app)

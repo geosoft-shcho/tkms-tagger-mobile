@@ -44,7 +44,7 @@ class StudioView extends StatelessWidget {
     }
     return OrientationGuard(
       isActive: viewModel.isActive,
-      canRotate: viewModel.file.type == MediaType.video,
+      canEnterFullscreen: viewModel.file.type == MediaType.video,
       isLocked: viewModel.isRecording,
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
@@ -59,7 +59,7 @@ class StudioView extends StatelessWidget {
 
   Widget _buildBody(BuildContext context, StudioViewModel viewModel, VoidCallback onEnterFullscreen) => LayoutBuilder(
         builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= AppSizes.EXPANDED_WIDTH;
+          final isWide = context.isPhoneLandscape || constraints.maxWidth >= AppSizes.EXPANDED_WIDTH;
           final source = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSizes.GAP_S,
@@ -104,7 +104,7 @@ class StudioView extends StatelessWidget {
               ),
             );
           }
-          // 태블릿 가로에서는 원본과 질문을 나란히 두고 따로 스크롤한다.
+          // 태블릿과 폰을 가로로 들면 원본과 질문을 나란히 두고 따로 스크롤한다.
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -159,6 +159,7 @@ String _positionTextOf(StudioViewModel viewModel) {
 /// 녹화 중 맨 위 줄: `녹화 중 00:12 · 박명장`
 class _RecordingBar extends StatelessWidget {
   static const double _HEIGHT = 60;
+  static const double _PHONE_LANDSCAPE_HEIGHT = 52;
 
   final StudioViewModel viewModel;
 
@@ -166,7 +167,7 @@ class _RecordingBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: _HEIGHT),
+        constraints: BoxConstraints(minHeight: context.isPhoneLandscape ? _PHONE_LANDSCAPE_HEIGHT : _HEIGHT),
         padding: const EdgeInsets.symmetric(horizontal: AppSizes.SCREEN_PADDING, vertical: AppSizes.GAP_S),
         color: viewModel.isPaused ? context.palette.letterbox : AppPalette.LIGHT.recording,
         child: Row(
@@ -326,19 +327,23 @@ class _StudioFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (viewModel.phase) {
-        RecordPhase.idle || RecordPhase.error when viewModel.panel != null => PrimaryButton(
-            icon: FluentIcons.accept,
-            label: viewModel.isDrawing ? '표시 완료' : '구간 조절 완료',
-            onPressed: () => viewModel.didTapPanel(viewModel.panel!),
+        RecordPhase.idle || RecordPhase.error when viewModel.panel != null => ScreenFooter(
+            button: PrimaryButton(
+              icon: FluentIcons.accept,
+              label: viewModel.isDrawing ? '표시 완료' : '구간 조절 완료',
+              onPressed: () => viewModel.didTapPanel(viewModel.panel!),
+            ),
           ),
-        RecordPhase.idle || RecordPhase.error => PrimaryButton(
-            icon: AppIcons.RECORD,
-            label: '녹화 시작',
-            isRecording: true,
-            onPressed: () => _handleRecord(context, viewModel.didTapRecord),
+        RecordPhase.idle || RecordPhase.error => ScreenFooter(
+            button: PrimaryButton(
+              icon: AppIcons.RECORD,
+              label: '녹화 시작',
+              isRecording: true,
+              onPressed: () => _handleRecord(context, viewModel.didTapRecord),
+            ),
           ),
         RecordPhase.preparing || RecordPhase.recording || RecordPhase.paused || RecordPhase.saving =>
-          _buildRecording(context),
+          ScreenFooter(button: _buildRecording(context)),
         RecordPhase.done => _buildDone(context),
       };
 
@@ -375,11 +380,8 @@ class _StudioFooter extends StatelessWidget {
     final prefix = viewModel.hasMultipleInterviewees ? '${viewModel.interviewee}님 ' : '';
     final savedNotice = viewModel.savedNotice;
     final next = viewModel.nextInterviewee;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSizes.GAP_S,
-      children: [
+    return ScreenFooter(
+      notes: [
         Text(
           viewModel.isInterrupted ? '녹화가 중단됐습니다. 저장된 부분을 확인하세요.' : '$prefix답변을 저장했습니다.',
           style: context.typography.bodyStrong,
@@ -387,15 +389,14 @@ class _StudioFooter extends StatelessWidget {
         if (viewModel.isCopyFailed)
           Text('기기에 사본을 저장하지 못했습니다. 답변은 앱에 보관했습니다.', style: context.typography.caption),
         if (savedNotice.isNotEmpty) Text(savedNotice, style: context.typography.caption),
-        ToolRow(
-          children: [
-            ChoiceButton(label: '다시 녹화', onPressed: viewModel.didTapRecordAgain),
-            if (next != null)
-              ChoiceButton(label: '$next 추가 녹화', onPressed: () => viewModel.didTapInterviewee(next)),
-          ],
-        ),
-        _buildNext(),
       ],
+      actions: ToolRow(
+        children: [
+          ChoiceButton(label: '다시 녹화', onPressed: viewModel.didTapRecordAgain),
+          if (next != null) ChoiceButton(label: '$next 추가 녹화', onPressed: () => viewModel.didTapInterviewee(next)),
+        ],
+      ),
+      button: _buildNext(),
     );
   }
 

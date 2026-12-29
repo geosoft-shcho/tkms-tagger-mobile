@@ -23,6 +23,9 @@ class MediaFrame extends StatefulWidget {
   static const double PORTRAIT_HEIGHT = 230;
   static const double PORTRAIT_MAX_HEIGHT = 380;
   static const double PORTRAIT_MAX_HEIGHT_RATIO = 0.55;
+
+  /// 가로로 든 폰에서 재생 줄까지 함께 보이는 높이
+  static const double PHONE_LANDSCAPE_HEIGHT_RATIO = 0.45;
   static const double MAX_ZOOM = 5;
 
   final SourceFile file;
@@ -77,6 +80,9 @@ class MediaFrame extends StatefulWidget {
   /// [aspectRatio]를 지키며 [frame]에 들어가는 가장 큰 크기
   static Size fit(double aspectRatio, Size frame) =>
       applyBoxFit(BoxFit.contain, Size(aspectRatio, 1), frame).destination;
+
+  static double phoneLandscapeHeightOf(BuildContext context) =>
+      MediaQuery.sizeOf(context).height * PHONE_LANDSCAPE_HEIGHT_RATIO;
 
   @override
   State<MediaFrame> createState() => _MediaFrameState();
@@ -154,6 +160,7 @@ class _MediaFrameState extends State<MediaFrame> {
       ),
     );
     if (widget.isExpanded) return frame;
+    if (context.isPhoneLandscape) return SizedBox(height: MediaFrame.phoneLandscapeHeightOf(context), child: frame);
     if (!widget.file.isPortraitVideo) {
       return AspectRatio(aspectRatio: MediaFrame.DEFAULT_ASPECT_RATIO, child: frame);
     }

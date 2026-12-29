@@ -3,7 +3,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../themes/app_theme.dart';
 import 'icon_action.dart';
 
-/// 제목과 닫기 아이콘이 있는 대화상자. 폰에서는 아래에서 올라오는 시트, 태블릿에서는 가운데 창이다.
+/// 제목과 닫기 아이콘이 있는 대화상자. 세로로 든 폰에서는 아래에서 올라오는 시트, 그 밖에는 가운데 창이다.
 /// 내용이 길면 안에서 스크롤한다.
 class AppDialog extends StatelessWidget {
   static const double _MAX_HEIGHT_RATIO = 0.88;
@@ -22,7 +22,7 @@ class AppDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final isSheet = context.isPhone;
+    final isSheet = context.isPhone && !context.isPhoneLandscape;
     const radius = Radius.circular(AppSizes.RADIUS_L);
     return Padding(
       padding: EdgeInsets.only(top: media.viewPadding.top, bottom: media.viewInsets.bottom),
@@ -90,7 +90,7 @@ class AppDialog extends StatelessWidget {
 
 /// 뒤의 화면은 밝은 화면에서도 어두운 화면에서도 반투명한 검정으로 가린다.
 Future<T?> showAppDialog<T>(BuildContext context, WidgetBuilder builder, {bool isDismissible = true}) {
-  final isSheet = context.isPhone;
+  final isSheet = context.isPhone && !context.isPhoneLandscape;
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: isDismissible,
