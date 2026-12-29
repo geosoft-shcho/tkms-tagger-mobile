@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/data/models/session_manifest_model.dart';
 import 'package:tkms_tagger/src/domain/entities/net_condition.dart';
@@ -304,5 +305,26 @@ void main() {
     final annotations = (json['tacit_annotations'] as List).cast<Map<String, dynamic>>();
     expect(annotations.map((a) => a['file_id']), files.map((f) => f.id));
     expect(annotations.map((a) => a['annotation_id']).toSet(), hasLength(10));
+  });
+
+  appTest('시트를 닫은 뒤에도 뒤로 가기는 앱이 맡아 앞 단계로 가고, 목록에서는 운영체제에 맡긴다', (app) async {
+    await app.start();
+    bool? isHandledByApp;
+    final messenger = app.tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') isHandledByApp = call.arguments as bool;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await app.open(AppStep.replay);
+    await app.tapNamed('인터뷰 메뉴');
+    await app.tapNamed('닫기');
+    for (final step in [AppStep.studio, AppStep.metadata, AppStep.home]) {
+      expect(isHandledByApp, isTrue);
+      await app.tester.binding.handlePopRoute();
+      await app.settle();
+      expect(app.coordinator.currentStep.value, step);
+    }
+    expect(isHandledByApp, isFalse);
   });
 }
