@@ -238,4 +238,25 @@ void main() {
     final manifest = SessionManifestModel.toJson(interview, createdBy: 'engineer01', uploads: const []);
     expect((manifest['metadata'] as Map<String, dynamic>).containsKey('tags'), isFalse);
   });
+
+  test('CARO 순서는 다시 켜도 남고 세션 정보로 보낸다. 이전 저장본은 빈 값으로 읽는다', () async {
+    var app = await openWithNewInterview();
+    final id = app.openInterview!.id;
+    await app.addQuestion('무엇을 보나요?', caroOrder: 'CAR');
+    await app.addQuestion('왜 그런가요?');
+    app = await openApp();
+    app.openInterviewWithId(id);
+    expect(app.currentQuestions.map((q) => q.caroOrder), ['CAR', '']);
+    final manifest = SessionManifestModel.toJson(app.openInterview!, createdBy: 'engineer01', uploads: const []);
+    final sent = (manifest['expected_questions'] as List<Object?>).cast<Map<String, dynamic>>();
+    expect(sent.take(2).map((q) => q['scope']), ['CAR', '']);
+
+    final json = InterviewModel.toJson(app.openInterview!);
+    for (final file in (json['files'] as List<Object?>).cast<Map<String, dynamic>>()) {
+      for (final question in (file['questions'] as List<Object?>).cast<Map<String, dynamic>>()) {
+        question.remove('caro_order');
+      }
+    }
+    expect(InterviewModel.toDomain(json).files.first.questions.first.caroOrder, isEmpty);
+  });
 }

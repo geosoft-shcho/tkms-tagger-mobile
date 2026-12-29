@@ -142,6 +142,8 @@ class StudioViewModel extends StepViewModel {
 
   String get question => questions[questionIndex].text;
 
+  String get caroOrder => questions[questionIndex].caroOrder;
+
   bool get isQuestionAnswered => file.isAnswered(question);
 
   List<String> get interviewees => interview!.info.interviewees;
@@ -422,10 +424,9 @@ class StudioViewModel extends StepViewModel {
     if (next != null) _moveTo(interview!.files[next], interview!.files[next].firstUnansweredIndex);
   }
 
-  Future<void> didAddQuestion(String text) async {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty || isRecording) return;
-    final index = await _interviewUseCases.addQuestionWhileRecording(trimmed);
+  Future<void> didAddQuestion(ExpectedQuestion question) async {
+    if (isRecording) return;
+    final index = await _interviewUseCases.addQuestionWhileRecording(question.text, caroOrder: question.caroOrder);
     _moveTo(file, index);
   }
 

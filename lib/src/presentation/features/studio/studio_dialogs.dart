@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../domain/entities/annotation.dart';
+import '../../core/format.dart';
 import '../../core/media/answer_recorder.dart';
 import '../../core/media/microphone.dart';
 import '../../core/themes/app_theme.dart';
@@ -211,9 +212,12 @@ class QuestionListDialog extends StatelessWidget {
           for (final (index, question) in file.askedQuestions.indexed)
             RowButton(
               title: question.text,
-              detail: file.isAnswered(question.text)
-                  ? '답변 완료 · ${file.annotations.where((a) => a.question == question.text).length}건'
-                  : '남은 질문',
+              detail: [
+                if (question.caroOrder.isNotEmpty) formatCaroOrder(question.caroOrder),
+                file.isAnswered(question.text)
+                    ? '답변 완료 · ${file.annotations.where((a) => a.question == question.text).length}건'
+                    : '남은 질문',
+              ].join(' · '),
               icon: file.isAnswered(question.text) ? FluentIcons.accept : null,
               isCurrent: file.id == viewModel.file.id && index == viewModel.questionIndex,
               onPressed: () => Navigator.of(context).pop(QuestionChoice.select(file.id, index)),

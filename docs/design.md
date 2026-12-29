@@ -29,6 +29,7 @@ lib/src/
 | `AppHeader`, `InterviewHeader`, `StepTabs` | 목록·전송·내 정보의 상단(로고, 이름), 인터뷰의 상단(목록으로, 제목, 메뉴)과 `준비 / 녹화 / 확인·전송` 탭. 가로로 든 폰에서는 제목과 탭이 한 줄이다 |
 | `MediaFrame` | 동영상·PDF·이미지·텍스트 뷰어. 원본 비율을 지키고 부위를 콘텐츠 기준 0~1 좌표로 그린다 |
 | `EmptySource` | 파일이 없는 인터뷰의 원본 자리. 준비와 녹화 화면이 `MediaFrame`과 같은 크기로 쓴다 |
+| `CaroPicker` | 질문에 붙이는 CARO 인과 범위(C 조건, A 조치, R 근거, O 결과) 버튼, 뜻 펼치기, 누른 순서의 미리보기. 질문 추가 시트(준비, 녹화)와 준비 화면의 질문 고치기가 함께 쓴다 |
 | `MicrophoneDialog` | 음성만 녹음할 마이크를 고르는 창. 마이크 권한을 받은 뒤에만 연다 |
 | `ScreenFooter` | 화면 아래의 안내, 보조 버튼, 강조 버튼. 가로로 든 폰에서는 한 줄에 둔다 |
 | `OrientationGuard` | 녹화 중 방향 고정과 동영상 가로 전체 화면. 그 밖에는 모든 방향을 허용한다 |
@@ -225,6 +226,7 @@ message Metadata {
 message ExpectedQuestion {
   string file_id = 1; string question = 2; bool is_default = 3;
   optional int64 ref_ms = 4; optional int32 ref_page = 5;
+  string scope = 6;                                 // CARO 인과 범위 코드. C, A, R, O를 누른 순서. 예: "CAR". 고르지 않으면 빈 문자열
 }
 message TacitAnnotation {
   string annotation_id = 1; string file_id = 2; string question = 3; string interviewee = 4;

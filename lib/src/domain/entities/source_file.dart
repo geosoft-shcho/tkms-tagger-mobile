@@ -33,13 +33,34 @@ enum MediaType {
 
 enum FileOrigin { local, server }
 
+/// CARO 인과 범위 코드. 명장의 발화에 어떤 논리 요소가 들어가는지 나타낸다.
+enum CaroCode {
+  context('C', '조건', 'Context', '배관 규격, 루트 갭, 단차, 계측 환경 등 작업 조건'),
+  action('A', '조치', 'Action', '전류·전압 조정, 위빙 폭·속도 변경, 패스 분할 등 제어 행위'),
+  reasoning('R', '근거', 'Reasoning', '왜 그렇게 판단하고 조치했는지에 대한 물리적·경험적 근거'),
+  outcome('O', '결과', 'Outcome', '비드 외관, 오목 비드 결함, PT·UT 합격 여부 등 품질 결과');
+
+  final String letter;
+  final String label;
+  final String englishName;
+  final String description;
+
+  const CaroCode(this.letter, this.label, this.englishName, this.description);
+
+  /// `C 조건`
+  String get title => '$letter $label';
+}
+
 class ExpectedQuestion {
   final String text;
 
   /// 동영상은 밀리초, 문서는 쪽이나 문단(1부터)
   final int? position;
 
-  const ExpectedQuestion(this.text, {this.position});
+  /// [CaroCode]의 글자를 고른 순서대로 이어 붙인 값. 글자마다 한 번만 들어가고, 고르지 않았으면 비어 있다. 예: `CAR`
+  final String caroOrder;
+
+  const ExpectedQuestion(this.text, {this.position, this.caroOrder = ''});
 }
 
 /// 파일을 인터뷰에서 뺄 때 되돌릴 원래 정보

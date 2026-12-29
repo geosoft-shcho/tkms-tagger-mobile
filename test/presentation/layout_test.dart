@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tkms_tagger/src/domain/entities/source_file.dart';
 import 'package:tkms_tagger/src/domain/entities/net_condition.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_menu_bar.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/fullscreen_side_panel.dart';
@@ -55,6 +56,21 @@ void main() {
       }
       for (final step in [AppStep.metadata, AppStep.studio]) {
         await app.open(step);
+        if (step == AppStep.metadata) {
+          await app.tapText('질문 추가');
+          await app.tapNamed('CARO 뜻');
+          for (final code in CaroCode.values) {
+            await app.tapText(code.letter);
+          }
+          expect(app.tester.takeException(), isNull, reason: '질문 추가');
+          await app.tapNamed('닫기');
+          await app.interviewUseCases.setQuestionCaroOrder(0, 'CARO');
+          await app.interviewUseCases.addQuestion('갭이 넓어지는 시점에 토치 각도를 왜 눕혔나요?');
+          await app.settle();
+          await app.tap(find.textContaining('C → A → R → O'));
+          expect(app.tester.takeException(), isNull, reason: '질문 고치기');
+          await app.tapText('완료');
+        }
         for (final file in app.interviewUseCases.openInterview!.files.reversed) {
           await app.selectFile(file.id);
           expect(app.tester.takeException(), isNull, reason: '${step.label} ${file.name}');

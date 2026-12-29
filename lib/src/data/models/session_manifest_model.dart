@@ -50,6 +50,7 @@ class SessionManifestModel {
             {
               'file_id': file.id,
               'question': question.text,
+              'scope': question.caroOrder,
               'is_default': file.questions.isEmpty,
               if (file.type == MediaType.video) 'ref_ms': question.position,
               if (file.type.isDocument) 'ref_page': question.position,

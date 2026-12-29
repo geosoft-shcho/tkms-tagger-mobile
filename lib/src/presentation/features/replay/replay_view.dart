@@ -85,7 +85,11 @@ class ReplayView extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: AppSizes.GAP_M),
                     child: RowButton(
                       title: question.text,
-                      detail: '아직 답변이 없습니다 · 녹화하기',
+                      detail: [
+                        if (question.caroOrder.isNotEmpty) formatCaroOrder(question.caroOrder),
+                        '아직 답변이 없습니다',
+                        '녹화하기',
+                      ].join(' · '),
                       detailColor: context.palette.warning,
                       icon: AppIcons.RECORD,
                       onPressed: () => viewModel.didTapQuestion(file.id, question.text),
@@ -138,8 +142,10 @@ class ReplayView extends StatelessWidget {
         ),
       );
 
-  /// `박명장 · 영상 답변 00:17 · 원본 00:15~00:32`
+  /// `C → A → R · 박명장 · 영상 답변 00:17 · 원본 00:15~00:32`
   static String _summaryOf(Interview interview, SourceFile file, Annotation annotation) => [
+        for (final question in file.questions)
+          if (question.text == annotation.question && question.caroOrder.isNotEmpty) formatCaroOrder(question.caroOrder),
         if (interview.info.interviewees.length > 1) annotation.interviewee,
         '${annotation.mode == RecordMode.audio ? '음성' : '영상'} 답변 ${formatTime(annotation.durationMs)}',
         switch (file.type) {

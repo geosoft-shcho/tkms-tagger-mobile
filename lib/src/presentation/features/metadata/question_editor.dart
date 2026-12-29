@@ -1,11 +1,13 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../domain/entities/source_file.dart';
+import '../../core/format.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/add_question_dialog.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/bound_text_box.dart';
+import '../../core/widgets/caro_picker.dart';
 import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/surface_card.dart';
 import 'metadata_view_model.dart';
@@ -41,7 +43,7 @@ class QuestionEditor extends StatelessWidget {
             else
               RowButton(
                 title: '${index + 1}. ${question.text.isEmpty ? '질문을 입력하세요' : question.text}',
-                detail: question.position == null ? null : '${viewModel.positionTextOf(question.position!)}에서 묻기',
+                detail: _detailOf(question),
                 icon: FluentIcons.edit,
                 onPressed: () => viewModel.didTapQuestion(index),
               ),
@@ -50,6 +52,15 @@ class QuestionEditor extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// `C → A → R · 00:15에서 묻기`
+  String? _detailOf(ExpectedQuestion question) {
+    final details = [
+      if (question.caroOrder.isNotEmpty) formatCaroOrder(question.caroOrder),
+      if (question.position != null) '${viewModel.positionTextOf(question.position!)}에서 묻기',
+    ];
+    return details.isEmpty ? null : details.join(' · ');
   }
 
   Widget _buildEditing(BuildContext context, int index, ExpectedQuestion question) => Column(
@@ -64,6 +75,7 @@ class QuestionEditor extends StatelessWidget {
             placeholder: '질문을 입력하세요',
             maxLines: 4,
           ),
+          CaroPicker(order: question.caroOrder, onChanged: (order) => viewModel.didEditCaroOrder(index, order)),
           Row(
             spacing: AppSizes.GAP_S,
             children: [
@@ -91,8 +103,11 @@ class QuestionEditor extends StatelessWidget {
       );
 
   Future<void> _handleAdd(BuildContext context) async {
-    final text = await showAppDialog<String>(context, (_) => AddQuestionDialog(questions: viewModel.questions));
-    if (text != null) await viewModel.didTapAddQuestion(text);
+    final question = await showAppDialog<ExpectedQuestion>(
+      context,
+      (_) => AddQuestionDialog(questions: viewModel.questions),
+    );
+    if (question != null) await viewModel.didTapAddQuestion(question);
   }
 
   Future<void> _handleMenu(BuildContext context, int index, ExpectedQuestion question) async {

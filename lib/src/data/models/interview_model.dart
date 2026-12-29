@@ -95,7 +95,7 @@ class InterviewModel {
   }
 
   static List<Map<String, dynamic>> _questionsToJson(List<ExpectedQuestion> questions) => [
-        for (final q in questions) {'text': q.text, 'position': q.position},
+        for (final q in questions) {'text': q.text, 'position': q.position, 'caro_order': q.caroOrder},
       ];
 
   static List<ExpectedQuestion> _questionsToDomain(Object? json) => [
@@ -103,6 +103,8 @@ class InterviewModel {
           ExpectedQuestion(
             q['text'] as String,
             position: q['position'] as int?,
+            // 이전 빌드의 저장본에는 없다.
+            caroOrder: q['caro_order'] as String? ?? '',
           ),
       ];
 

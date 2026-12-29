@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tkms_tagger/src/domain/entities/source_file.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/file_switcher.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/media_frame.dart';
 import 'package:tkms_tagger/src/presentation/features/metadata/question_editor.dart';
@@ -212,5 +213,41 @@ void main() {
       ),
     );
     expect(video.width / video.height, closeTo(9 / 16, 0.01));
+  });
+
+  appTest('질문을 추가할 때 누른 CARO 순서를 미리 보고, 나중에 고칠 수 있다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    ExpectedQuestion added() => app.interviewUseCases.currentFile!.questions.last;
+
+    await app.tapText('질문 추가');
+    expect(find.text('보낼 값이 여기에 보입니다'), findsOneWidget);
+    await app.tapText('왜 그렇게 하셨나요?');
+    expect(find.text('질문 추가').hitTestable(), findsOneWidget, reason: '고른 뒤에도 시트가 열려 있다');
+    expect(find.text(CaroCode.reasoning.description), findsNothing);
+    await app.tapNamed('CARO 뜻');
+    for (final code in CaroCode.values) {
+      expect(find.text(code.description), findsOneWidget);
+    }
+    await app.tapNamed('CARO 뜻');
+    for (final code in ['R', 'C', 'A']) {
+      await app.tapText(code);
+    }
+    expect(find.textContaining('→'), findsNothing, reason: '미리보기는 보낼 값만 보인다');
+    expect(find.text('보낼 값 RCA'), findsOneWidget);
+    await app.tapText('C');
+    expect(find.text('보낼 값 RA'), findsOneWidget, reason: '다시 누르면 빠지고 두 번 들어가지 않는다');
+    await app.tapText('추가');
+    expect((added().text, added().caroOrder), ('왜 그렇게 하셨나요?', 'RA'));
+    expect(find.text('R → A'), findsOneWidget);
+
+    await app.tapText('2. 왜 그렇게 하셨나요?');
+    await app.tapText('O');
+    expect(find.text('보낼 값 RAO'), findsOneWidget);
+    await app.interviewUseCases.editQuestion(1, '왜 그렇게 했나요?');
+    await app.interviewUseCases.setQuestionPosition(1, 3000);
+    expect((added().text, added().position, added().caroOrder), ('왜 그렇게 했나요?', 3000, 'RAO'));
+    await app.interviewUseCases.askInAllFiles(1);
+    expect(app.interviewUseCases.openInterview!.files.map((f) => f.questions.last.caroOrder), everyElement('RAO'));
   });
 }

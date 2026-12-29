@@ -335,27 +335,45 @@ class InterviewUseCases with Observable {
 
   // 예상 질문
 
-  Future<void> addQuestion(String text) => _editQuestions((questions) => [...questions, ExpectedQuestion(text)]);
+  Future<void> addQuestion(String text, {String caroOrder = ''}) =>
+      _editQuestions((questions) => [...questions, ExpectedQuestion(text, caroOrder: caroOrder)]);
 
   /// 녹화 화면에서 추가한다. 기본 질문만 있었다면 덮어쓰지 않고 뒤에 붙인다. 추가한 질문의 순서를 돌려준다.
-  Future<int> addQuestionWhileRecording(String text) async {
+  /// 같은 질문이 있으면 새로 고른 CARO 인과 범위만 반영한다.
+  Future<int> addQuestionWhileRecording(String text, {String caroOrder = ''}) async {
     final asked = currentFile!.askedQuestions;
     final index = asked.indexWhere((q) => q.text == text);
-    if (index >= 0) return index;
-    await _editQuestions((_) => [...asked, ExpectedQuestion(text)]);
+    if (index >= 0) {
+      if (caroOrder.isNotEmpty) {
+        await _editQuestions((_) => [
+              for (final (i, q) in asked.indexed)
+                i == index ? ExpectedQuestion(q.text, position: q.position, caroOrder: caroOrder) : q,
+            ]);
+      }
+      return index;
+    }
+    await _editQuestions((_) => [...asked, ExpectedQuestion(text, caroOrder: caroOrder)]);
     return asked.length;
   }
 
   Future<void> editQuestion(int index, String text) => _editQuestions(
         (questions) => [
           for (final (i, q) in questions.indexed)
-            i == index ? ExpectedQuestion(text, position: q.position) : q,
+            i == index ? ExpectedQuestion(text, position: q.position, caroOrder: q.caroOrder) : q,
         ],
       );
 
   Future<void> setQuestionPosition(int index, int? position) => _editQuestions(
         (questions) => [
-          for (final (i, q) in questions.indexed) i == index ? ExpectedQuestion(q.text, position: position) : q,
+          for (final (i, q) in questions.indexed)
+            i == index ? ExpectedQuestion(q.text, position: position, caroOrder: q.caroOrder) : q,
+        ],
+      );
+
+  Future<void> setQuestionCaroOrder(int index, String caroOrder) => _editQuestions(
+        (questions) => [
+          for (final (i, q) in questions.indexed)
+            i == index ? ExpectedQuestion(q.text, position: q.position, caroOrder: caroOrder) : q,
         ],
       );
 
@@ -370,13 +388,16 @@ class InterviewUseCases with Observable {
   /// 같은 질문을 나머지 파일에도 추가한다. 위치는 파일마다 다르므로 비워 둔다.
   Future<void> askInAllFiles(int index) async {
     final interview = openInterview!;
-    final text = currentFile!.questions[index].text;
+    final question = currentFile!.questions[index];
     await _apply(saved: [
       interview.copyWith(files: [
         for (final file in interview.files)
-          file.questions.any((q) => q.text == text)
+          file.questions.any((q) => q.text == question.text)
               ? file
-              : file.copyWith(questions: [...file.questions, ExpectedQuestion(text)]),
+              : file.copyWith(questions: [
+                  ...file.questions,
+                  ExpectedQuestion(question.text, caroOrder: question.caroOrder),
+                ]),
       ]),
     ]);
   }

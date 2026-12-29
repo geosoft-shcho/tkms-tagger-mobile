@@ -463,4 +463,19 @@ void main() {
       '6': '유선 이어폰',
     });
   });
+
+  appTest('녹화 화면에서 추가한 질문의 CARO 순서가 질문 카드와 목록에 보인다', (app) async {
+    await openStudio(app);
+    await app.tap(find.text(studioOf(app).question));
+    await app.tapText('질문 추가');
+    await app.tapText('무엇을 보고 판단하나요?');
+    await app.tapText('O');
+    await app.tapText('C');
+    await app.tapText('추가');
+    expect(studioOf(app).question, '무엇을 보고 판단하나요?');
+    expect(find.textContaining('O → C'), findsOneWidget);
+    await app.interviewUseCases.addQuestionWhileRecording('무엇을 보고 판단하나요?', caroOrder: 'CARO');
+    await app.settle();
+    expect(find.textContaining('C → A → R → O'), findsOneWidget, reason: '같은 질문이면 순서만 바꾼다');
+  });
 }

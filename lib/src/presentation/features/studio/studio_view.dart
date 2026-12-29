@@ -164,6 +164,8 @@ class StudioView extends StatelessWidget {
           ),
           for (final (index, question) in questions.indexed) ...[
             Text('${index + 1}. ${question.text}', style: context.typography.bodyStrong),
+            if (question.caroOrder.isNotEmpty)
+              Text(formatCaroOrder(question.caroOrder), style: context.typography.caption),
           ],
         ],
       ),
@@ -384,9 +386,11 @@ class _QuestionPanel extends StatelessWidget {
   /// 카드를 누르면 질문 목록이 열린다. 녹화 중에는 읽기만 한다.
   Widget _buildQuestion(BuildContext context) {
     final isRecording = viewModel.isRecording;
-    final position = isRecording
-        ? _positionTextOf(viewModel)
-        : '${_questionPositionOf(viewModel)}${viewModel.isQuestionAnswered ? ' · 답변 완료' : ''}';
+    final position = [
+      isRecording ? _positionTextOf(viewModel) : _questionPositionOf(viewModel),
+      if (viewModel.caroOrder.isNotEmpty) formatCaroOrder(viewModel.caroOrder),
+      if (!isRecording && viewModel.isQuestionAnswered) '답변 완료',
+    ].join(' · ');
     final content = Padding(
       padding: const EdgeInsets.all(AppSizes.GAP_M),
       child: Column(
@@ -432,7 +436,7 @@ class _QuestionPanel extends StatelessWidget {
     if (choice == null || !context.mounted) return;
     final fileId = choice.fileId;
     if (fileId != null) return viewModel.didSelectQuestion(fileId, choice.index);
-    final question = await showAppDialog<String>(
+    final question = await showAppDialog<ExpectedQuestion>(
       context,
       (_) => AddQuestionDialog(questions: viewModel.file.questions),
     );

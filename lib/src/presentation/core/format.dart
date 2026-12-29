@@ -15,3 +15,6 @@ String formatDate(DateTime date, DateTime now) {
   final day = '${date.month}.${date.day.toString().padLeft(2, '0')}';
   return date.year == now.year ? day : '${(date.year % 100).toString().padLeft(2, '0')}.$day';
 }
+
+/// `C → A → R`
+String formatCaroOrder(String order) => order.split('').join(' → ');

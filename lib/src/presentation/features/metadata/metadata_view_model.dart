@@ -182,7 +182,10 @@ class MetadataViewModel extends StepViewModel {
 
   // 예상 질문
 
-  Future<void> didTapAddQuestion(String text) => _interviewUseCases.addQuestion(text);
+  Future<void> didTapAddQuestion(ExpectedQuestion question) =>
+      _interviewUseCases.addQuestion(question.text, caroOrder: question.caroOrder);
+
+  Future<void> didEditCaroOrder(int index, String order) => _interviewUseCases.setQuestionCaroOrder(index, order);
 
   Future<void> didEditQuestion(int index, String text) => _interviewUseCases.editQuestion(index, text);
 

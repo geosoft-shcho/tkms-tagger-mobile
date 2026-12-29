@@ -57,23 +57,64 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// 값을 고르는 칩. 켜지면 체크 아이콘이 붙는다.
+/// 값을 고르는 칩. 켜지면 체크 아이콘이 붙는다. 고른 순서가 있으면 체크 대신 순서 번호를 붙인다.
 class ChoiceButton extends StatelessWidget {
   /// 폰 폭에 묶는 기준 칩 6개가 한 줄로 들어가는 크기
   static const EdgeInsets _PADDING = EdgeInsets.symmetric(horizontal: 10, vertical: AppSizes.GAP_S);
 
   final String label;
+
+  /// [label] 아래에 작게 쓰는 뜻
+  final String? detail;
   final bool isOn;
   final IconData? icon;
+
+  /// 고른 순서(1부터)
+  final int? order;
   final VoidCallback? onPressed;
 
-  const ChoiceButton({super.key, required this.label, required this.onPressed, this.isOn = false, this.icon});
+  const ChoiceButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.isOn = false,
+    this.icon,
+    this.detail,
+    this.order,
+  });
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final foreground = onPressed == null ? palette.sub : (isOn ? palette.primary : palette.ink);
     final shownIcon = isOn ? FluentIcons.accept : icon;
+    final title = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: AppSizes.GAP_XS,
+      children: [
+        if (order != null)
+          Container(
+            constraints: const BoxConstraints(minWidth: AppSizes.ICON_S, minHeight: AppSizes.ICON_S),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: palette.primary, shape: BoxShape.circle),
+            child: Text(
+              '$order',
+              semanticsLabel: '$order번째',
+              style: context.typography.caption!.copyWith(color: palette.onPrimary),
+            ),
+          )
+        else if (shownIcon != null)
+          Icon(shownIcon, color: foreground, size: AppSizes.ICON_XS),
+        Flexible(
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: (isOn ? context.typography.bodyStrong! : context.typography.body!).copyWith(color: foreground),
+          ),
+        ),
+      ],
+    );
     return Semantics(
       toggled: isOn,
       child: ConstrainedBox(
@@ -88,21 +129,19 @@ class ChoiceButton extends StatelessWidget {
             radius: AppSizes.RADIUS_M,
             padding: _PADDING,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: AppSizes.GAP_XS,
-            children: [
-              if (shownIcon != null) Icon(shownIcon, color: foreground, size: AppSizes.ICON_XS),
-              Flexible(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: (isOn ? context.typography.bodyStrong! : context.typography.body!).copyWith(color: foreground),
+          child: detail == null
+              ? title
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    title,
+                    Text(
+                      detail!,
+                      textAlign: TextAlign.center,
+                      style: context.typography.caption!.copyWith(color: foreground),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );
