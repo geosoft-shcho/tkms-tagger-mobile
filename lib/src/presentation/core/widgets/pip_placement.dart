@@ -11,19 +11,19 @@ class PipPlacement {
   static const double ASPECT_RATIO = 3 / 4;
   static const double MARGIN = 8;
 
-  /// 왼쪽 위에는 녹화 표시가 있다.
-  static const double BADGE_HEIGHT = 36;
+  /// 왼쪽 위 자리를 위에서 띄우는 높이
+  static const double TOP_OFFSET = 36;
 
   const PipPlacement._();
 
   static List<Rect> cornersOf(Size frame) {
-    final width = min(min(frame.width * WIDTH_RATIO, MAX_WIDTH), (frame.height - BADGE_HEIGHT - MARGIN) * ASPECT_RATIO);
+    final width = min(min(frame.width * WIDTH_RATIO, MAX_WIDTH), (frame.height - TOP_OFFSET - MARGIN) * ASPECT_RATIO);
     final size = Size(width, width / ASPECT_RATIO);
     final bottom = frame.height - size.height - MARGIN;
     return [
       Offset(frame.width - size.width - MARGIN, bottom) & size,
       Offset(MARGIN, bottom) & size,
-      const Offset(MARGIN, BADGE_HEIGHT) & size,
+      const Offset(MARGIN, TOP_OFFSET) & size,
     ];
   }
 

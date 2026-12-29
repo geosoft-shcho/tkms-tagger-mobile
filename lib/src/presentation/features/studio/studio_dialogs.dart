@@ -1,74 +1,156 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
+import '../../../domain/entities/annotation.dart';
 import '../../core/media/answer_recorder.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/app_dialog.dart';
-import '../../core/widgets/bound_text_box.dart';
+import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/interviewee_input.dart';
+import 'studio_view_model.dart';
 
-/// 추가할 답변자 이름을 돌려준다.
-class AddIntervieweeDialog extends StatelessWidget {
-  final List<String> suggestions;
+/// 녹화할 답변자의 이름을 돌려준다. 새 이름이면 인터뷰에 더한다.
+class IntervieweeDialog extends StatelessWidget {
+  final StudioViewModel viewModel;
 
-  const AddIntervieweeDialog({super.key, required this.suggestions});
-
-  @override
-  Widget build(BuildContext context) => AppDialog(
-        title: '답변자 추가',
-        children: [
-          const Text('이 인터뷰의 답변자로 추가하고, 지금 질문을 이 사람으로 이어서 녹화합니다. 구간과 부위는 그대로 씁니다.'),
-          if (suggestions.isNotEmpty)
-            Wrap(
-              spacing: AppSizes.GAP_S,
-              runSpacing: AppSizes.GAP_S,
-              children: [
-                for (final name in suggestions)
-                  ChoiceButton(label: name, onPressed: () => Navigator.of(context).pop(name)),
-              ],
-            ),
-          IntervieweeInput(onAdd: (name) => Navigator.of(context).pop(name)),
-        ],
-      );
-}
-
-/// 직접 입력한 질문을 돌려준다.
-class AddQuestionDialog extends StatefulWidget {
-  const AddQuestionDialog({super.key});
+  const IntervieweeDialog(this.viewModel, {super.key});
 
   @override
-  State<AddQuestionDialog> createState() => _AddQuestionDialogState();
-}
-
-class _AddQuestionDialogState extends State<AddQuestionDialog> {
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  Widget build(BuildContext context) {
+    void close(String name) => Navigator.of(context).pop(name);
+    return AppDialog(
+      title: '답변자',
+      children: [
+        Wrap(
+          spacing: AppSizes.GAP_S,
+          runSpacing: AppSizes.GAP_S,
+          children: [
+            for (final name in viewModel.interviewees)
+              ChoiceButton(
+                icon: viewModel.hasAnswered(name) ? FluentIcons.completed_solid : FluentIcons.contact,
+                label: viewModel.hasAnswered(name) ? '$name · 답변함' : name,
+                isOn: name == viewModel.interviewee,
+                onPressed: () => close(name),
+              ),
+          ],
+        ),
+        Text('답변자 추가', style: context.typography.bodyStrong),
+        if (viewModel.intervieweeSuggestions.isNotEmpty)
+          Wrap(
+            spacing: AppSizes.GAP_S,
+            runSpacing: AppSizes.GAP_S,
+            children: [
+              for (final name in viewModel.intervieweeSuggestions)
+                ChoiceButton(icon: FluentIcons.add, label: name, onPressed: () => close(name)),
+            ],
+          ),
+        IntervieweeInput(onAdd: close),
+        Text('추가한 사람으로 지금 질문을 이어서 녹화합니다. 구간과 부위는 그대로 씁니다.', style: context.typography.caption),
+      ],
+    );
   }
+}
+
+/// 녹화 방식과 카메라. 고르는 대로 바뀐다.
+class RecordModeDialog extends StatelessWidget {
+  final StudioViewModel viewModel;
+
+  const RecordModeDialog(this.viewModel, {super.key});
 
   @override
-  Widget build(BuildContext context) => AppDialog(
-        title: '질문 추가',
-        children: [
-          AppTextBox(
-            controller: _controller,
-            semanticsLabel: '새 질문',
-            placeholder: '예: 이때 손목은 어떻게 하나요?',
-            maxLines: 4,
-            hasAutofocus: true,
-          ),
-          ValueListenableBuilder(
-            valueListenable: _controller,
-            builder: (context, value, _) => PrimaryButton(
-              label: '추가',
-              onPressed: value.text.trim().isEmpty ? null : () => Navigator.of(context).pop(value.text),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: viewModel,
+        builder: (context, _) {
+          final isAudio = viewModel.mode == RecordMode.audio;
+          final isBack = viewModel.facing == CameraFacing.back;
+          return AppDialog(
+            title: '녹화 방식',
+            children: [
+              ToolRow(
+                children: [
+                  ChoiceButton(
+                    icon: FluentIcons.camera,
+                    label: '영상+음성',
+                    isOn: !isAudio,
+                    onPressed: () => viewModel.didTapMode(RecordMode.videoAudio),
+                  ),
+                  ChoiceButton(
+                    icon: FluentIcons.microphone,
+                    label: '음성만',
+                    isOn: isAudio,
+                    onPressed: () => viewModel.didTapMode(RecordMode.audio),
+                  ),
+                ],
+              ),
+              if (!isAudio) ...[
+                Text('카메라', style: context.typography.bodyStrong),
+                ToolRow(
+                  children: [
+                    ChoiceButton(
+                      label: '뒤 카메라',
+                      isOn: isBack,
+                      onPressed: () => viewModel.didTapFacing(CameraFacing.back),
+                    ),
+                    ChoiceButton(
+                      label: '앞 카메라',
+                      isOn: !isBack,
+                      onPressed: () => viewModel.didTapFacing(CameraFacing.front),
+                    ),
+                  ],
+                ),
+              ],
+              PrimaryButton(label: '완료', onPressed: () => Navigator.of(context).pop()),
+            ],
+          );
+        },
       );
+}
+
+/// 질문 목록에서 고른 것. 질문을 더하겠다고 했으면 [fileId]가 null이다.
+class QuestionChoice {
+  final String? fileId;
+  final int index;
+
+  const QuestionChoice.select(String this.fileId, this.index);
+
+  const QuestionChoice.add()
+      : fileId = null,
+        index = 0;
+}
+
+/// 모든 파일의 질문
+class QuestionListDialog extends StatelessWidget {
+  final StudioViewModel viewModel;
+
+  const QuestionListDialog(this.viewModel, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final files = viewModel.interview!.files;
+    return AppDialog(
+      title: '질문',
+      children: [
+        for (final (order, file) in files.indexed) ...[
+          if (files.length > 1) Text('${order + 1}. ${file.name}', style: context.typography.caption),
+          for (final (index, question) in file.askedQuestions.indexed)
+            RowButton(
+              title: question.text,
+              detail: file.isAnswered(question.text)
+                  ? '답변 완료 · ${file.annotations.where((a) => a.question == question.text).length}건'
+                  : '남은 질문',
+              icon: file.isAnswered(question.text) ? FluentIcons.accept : null,
+              isCurrent: file.id == viewModel.file.id && index == viewModel.questionIndex,
+              onPressed: () => Navigator.of(context).pop(QuestionChoice.select(file.id, index)),
+            ),
+        ],
+        MenuButton(
+          icon: FluentIcons.add,
+          label: '질문 추가',
+          onPressed: () => Navigator.of(context).pop(const QuestionChoice.add()),
+        ),
+      ],
+    );
+  }
 }
 
 /// 카메라로 녹화하지 못할 때. 음성만 녹음하겠다고 하면 true를 돌려준다.

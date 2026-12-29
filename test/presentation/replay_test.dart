@@ -93,9 +93,8 @@ void main() {
 
   appTest('답변을 지우고 실행 취소하면 돌아온다', (app) async {
     await openReplay(app);
-    if (app.named('답변 삭제').evaluate().isEmpty) await app.tap(header(1));
-    await app.tapNamed('답변 삭제');
-    if (find.text('삭제').hitTestable().evaluate().length > 1) await app.tapText('삭제');
+    if (find.text('삭제').evaluate().isEmpty) await app.tap(header(1));
+    await app.tapText('삭제');
     expect(app.interviewUseCases.openInterview!.annotations, hasLength(1));
     await app.interviewUseCases.undo();
     await app.settle();
@@ -104,8 +103,8 @@ void main() {
 
   appTest('다시 녹화는 그 답변의 구간과 답변자를 불러온 녹화 화면으로 간다', (app) async {
     await openReplay(app);
-    if (app.named('이 답변 다시 녹화').evaluate().isEmpty) await app.tap(header(1));
-    await app.tapNamed('이 답변 다시 녹화');
+    if (find.text('다시 녹화').evaluate().isEmpty) await app.tap(header(1));
+    await app.tapText('다시 녹화');
     expect(app.coordinator.currentStep.value, AppStep.studio);
     await app.record();
     expect(app.interviewUseCases.openInterview!.annotations, hasLength(2));
@@ -141,5 +140,13 @@ void main() {
     if (find.text('다시 로그인해 주세요').evaluate().isEmpty) await app.tapText('보내기');
     expect(find.text('다시 로그인해 주세요'), findsOneWidget);
     expect(app.transfer.uploads.where((u) => u.key.contains('manifest')), isEmpty);
+  }, interviews: () => repositoryWithAnswers(2));
+
+  appTest('답변 없는 질문을 누르면 그 질문을 녹화하러 간다', (app) async {
+    await openReplay(app);
+    final file = app.interviewUseCases.openInterview!.files[2];
+    await app.tapText(file.askedQuestions.first.text);
+    expect(app.coordinator.currentStep.value, AppStep.studio);
+    expect(app.interviewUseCases.currentFile!.id, file.id);
   }, interviews: () => repositoryWithAnswers(2));
 }

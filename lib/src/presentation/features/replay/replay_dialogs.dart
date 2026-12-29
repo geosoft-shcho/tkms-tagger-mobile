@@ -101,18 +101,3 @@ class ReloginDialog extends StatelessWidget {
         ],
       );
 }
-
-/// 개발자용 전송 데이터 보기
-class ManifestDialog extends StatelessWidget {
-  final String manifest;
-
-  const ManifestDialog({super.key, required this.manifest});
-
-  @override
-  Widget build(BuildContext context) => AppDialog(
-        title: '전송 데이터',
-        children: [
-          SelectableText(manifest, style: context.typography.caption!.copyWith(fontFamily: 'monospace')),
-        ],
-      );
-}

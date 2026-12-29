@@ -181,12 +181,6 @@ class StudioViewModel extends StepViewModel {
   String get savedNotice =>
       NetConditionTexts.savedNoticeOf(_networkUseCases.condition, _transferUseCases.pendingCount);
 
-  bool get canGoPreviousQuestion => questionIndex > 0 || fileIndex > 0;
-
-  bool get canGoNextQuestion => questionIndex < questions.length - 1 || fileIndex < fileCount - 1;
-
-  bool get hasSingleQuestion => questions.length < 2 && fileCount < 2;
-
   /// 질문이 남은 다음 파일. 지금 파일 뒤부터 찾고 없으면 앞에서 찾는다.
   int? get nextFileIndex {
     final files = interview!.files;
@@ -199,12 +193,25 @@ class StudioViewModel extends StepViewModel {
 
   // 화면을 오갈 때
 
+  /// 인터뷰 메뉴에서 보던 파일을 빼면 남은 파일로 옮긴다.
+  @override
+  void notifyListeners() {
+    final isFileGone = isActive && _workFileId != null && interview != null && interview!.findFile(_workFileId) == null;
+    if (isFileGone && _loadedInterviewId == interview!.id && !isRecording) {
+      return _moveTo(file, file.firstUnansweredIndex);
+    }
+    super.notifyListeners();
+  }
+
   @override
   void didEnter() {
     if (interview == null) return;
     final redoId = coordinator.takeRedoAnnotationId();
+    final requestedQuestion = coordinator.takeRequestedQuestion();
     if (redoId != null) {
       _startRedo(redoId);
+    } else if (requestedQuestion != null) {
+      _moveTo(file, max(questions.indexWhere((q) => q.text == requestedQuestion), 0));
     } else if (!_canKeepWork) {
       _moveToRemainingQuestion();
     } else {
@@ -337,6 +344,10 @@ class StudioViewModel extends StepViewModel {
     if (isRecording) return;
     final target = interview!.findFile(fileId)!;
     _moveTo(target, target.firstUnansweredIndex);
+  }
+
+  void didSelectQuestion(String fileId, int index) {
+    if (!isRecording) _moveTo(interview!.findFile(fileId)!, index);
   }
 
   /// 파일의 처음과 끝에서는 앞뒤 파일의 질문으로 이어진다.

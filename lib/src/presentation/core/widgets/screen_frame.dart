@@ -7,21 +7,25 @@ import '../themes/app_theme.dart';
 import 'account_dialog.dart';
 import 'app_dialog.dart';
 import 'app_header.dart';
-import 'bottom_nav.dart';
 import 'icon_action.dart';
 import 'net_banner.dart';
+import 'step_tabs.dart';
 import 'transfer_dialog.dart';
 
-/// 업무 화면 4개의 공통 틀: 상단, 통신 띠, 내용, 강조 버튼, 하단 메뉴
+/// 업무 화면 4개의 공통 틀: 상단, 단계 탭, 통신 띠, 내용, 강조 버튼
 class ScreenFrame extends StatelessWidget {
   final AppStep step;
 
-  /// 화면 이름 대신 보여줄 제목(고르는 중, 녹화 중)
+  /// 목록에서 화면 이름 대신 보여줄 제목(고르는 중)
   final String? title;
-  final List<Widget> actions;
+
+  /// 인터뷰 화면의 오른쪽 위 메뉴
+  final VoidCallback? onTapMenu;
   final Widget body;
   final Widget? footer;
-  final bool isRecording;
+
+  /// 녹화 중에 상단과 탭 대신 보여줄 줄. 있으면 다른 곳으로 갈 수 없다.
+  final Widget? recordingBar;
 
   /// 뒤로 가기를 화면이 먼저 처리했으면 true
   final bool Function()? onBack;
@@ -31,9 +35,9 @@ class ScreenFrame extends StatelessWidget {
     required this.step,
     required this.body,
     this.title,
-    this.actions = const [],
+    this.onTapMenu,
     this.footer,
-    this.isRecording = false,
+    this.recordingBar,
     this.onBack,
   });
 
@@ -44,7 +48,7 @@ class ScreenFrame extends StatelessWidget {
     return PopScope(
       canPop: step == AppStep.home && onBack == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || isRecording || (onBack?.call() ?? false)) return;
+        if (didPop || recordingBar != null || (onBack?.call() ?? false)) return;
         viewModel.didTapBack();
       },
       child: ColoredBox(
@@ -54,20 +58,17 @@ class ScreenFrame extends StatelessWidget {
             padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
             child: Column(
               children: [
-                AppHeader(
-                  title: title ?? step.label,
-                  userName: viewModel.user?.name ?? '',
-                  actions: actions,
-                  isRecording: isRecording,
-                  onTapAccount: () => showAppDialog<void>(context, (_) => const AccountDialog()),
-                ),
-                if (!isRecording)
+                if (recordingBar != null)
+                  recordingBar!
+                else ...[
+                  ..._buildHeader(context, viewModel),
                   NetBanner(
                     condition: viewModel.condition,
                     pendingCount: viewModel.pendingCount,
                     onTap: () => showAppDialog<void>(context, (_) => const TransferDialog()),
                   ),
-                // 녹화를 시작해 위아래 줄이 사라져도 본문과 버튼을 새로 만들지 않는다.
+                ],
+                // 녹화를 시작해 위쪽 줄이 바뀌어도 본문과 버튼을 새로 만들지 않는다.
                 Expanded(
                   key: const ValueKey('body'),
                   child: ColoredBox(
@@ -87,16 +88,7 @@ class ScreenFrame extends StatelessWidget {
                   ),
                 ),
                 // 글자를 입력하는 동안에는 입력란이 보이도록 아래쪽을 비운다.
-                if (!isTyping) ...[
-                  if (footer != null) _buildFooter(context, footer!),
-                  if (!isRecording)
-                    BottomNav(
-                      current: step,
-                      answerCount: viewModel.answerCount,
-                      hasOpenInterview: viewModel.hasOpenInterview,
-                      onTap: viewModel.didTapStep,
-                    ),
-                ],
+                if (!isTyping && footer != null) _buildFooter(context, footer!),
               ],
             ),
           ),
@@ -104,6 +96,23 @@ class ScreenFrame extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _buildHeader(BuildContext context, AppViewModel viewModel) => step == AppStep.home
+      ? [
+          AppHeader(
+            title: title ?? step.label,
+            userName: viewModel.user?.name ?? '',
+            onTapAccount: () => showAppDialog<void>(context, (_) => const AccountDialog()),
+          ),
+        ]
+      : [
+          InterviewHeader(
+            title: viewModel.openInterviewTitle,
+            onTapHome: () => viewModel.didTapStep(AppStep.home),
+            onTapMenu: onTapMenu,
+          ),
+          StepTabs(current: step, answerCount: viewModel.answerCount, onTap: viewModel.didTapStep),
+        ];
 
   Widget _buildFooter(BuildContext context, Widget footer) => Container(
         key: const ValueKey('footer'),

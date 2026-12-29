@@ -1,19 +1,16 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
-import '../core/themes/app_icons.dart';
-
-/// 업무 화면 4개. 순서가 하단 메뉴의 순서다.
+/// 업무 화면 4개. 목록 다음은 인터뷰의 단계 순서다.
 enum AppStep {
-  home('/home', '파일 선택', FluentIcons.folder_horizontal),
-  metadata('/metadata', '인터뷰 준비', FluentIcons.bulleted_list),
-  studio('/studio', '질문·녹화', AppIcons.RECORD),
-  replay('/replay', '확인·전송', FluentIcons.send);
+  home('/home', '인터뷰'),
+  metadata('/metadata', '준비'),
+  studio('/studio', '녹화'),
+  replay('/replay', '확인·전송');
 
   final String path;
   final String label;
-  final IconData icon;
 
-  const AppStep(this.path, this.label, this.icon);
+  const AppStep(this.path, this.label);
 }
 
 /// 화면 이동을 한곳에서 맡는다. 다음 화면이 한 번만 쓸 값을 함께 넘긴다.
@@ -32,6 +29,7 @@ class AppCoordinator {
 
   AppStep _returnStep = AppStep.home;
   String? _redoAnnotationId;
+  String? _requestedQuestion;
   String? _openedAnnotationId;
 
   void go(AppStep step) => navigate(step.path);
@@ -39,6 +37,12 @@ class AppCoordinator {
   /// 답변을 다시 녹화하러 간다.
   void goToRedo(String annotationId) {
     _redoAnnotationId = annotationId;
+    go(AppStep.studio);
+  }
+
+  /// 지금 파일의 [question]을 녹화하러 간다.
+  void goToQuestion(String question) {
+    _requestedQuestion = question;
     go(AppStep.studio);
   }
 
@@ -60,6 +64,12 @@ class AppCoordinator {
     final id = _redoAnnotationId;
     _redoAnnotationId = null;
     return id;
+  }
+
+  String? takeRequestedQuestion() {
+    final question = _requestedQuestion;
+    _requestedQuestion = null;
+    return question;
   }
 
   String? takeOpenedAnnotationId() {

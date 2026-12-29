@@ -2,7 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/file_switcher.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/media_frame.dart';
-import 'package:tkms_tagger/src/presentation/features/metadata/shared_info_editor.dart';
+import 'package:tkms_tagger/src/presentation/features/metadata/question_editor.dart';
 import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
 
 import '../support/app_harness.dart';
@@ -19,8 +19,7 @@ void main() {
     await app.tapNamed('다음 파일');
     expect(currentName(app), '탱크용접_시공도면.pdf');
     expect(find.textContaining('2. 탱크용접_시공도면.pdf'), findsOneWidget);
-    expect(find.text('이 치수에서 가장 조심할 곳은 어디인가요?'), findsOneWidget);
-    expect(find.text('탱크용접 작업영상 외 2개'), findsOneWidget);
+    expect(find.textContaining('이 치수에서 가장 조심할 곳은 어디인가요?'), findsOneWidget);
     expect(FakePlayer.openPlayers, isEmpty);
   });
 
@@ -41,7 +40,7 @@ void main() {
     expect(player.isPlaying, isFalse);
   });
 
-  appTest('미리보기를 밀면 넘어가고, 끝에서나 입력란 위에서는 넘어가지 않는다', (app) async {
+  appTest('미리보기를 밀면 넘어가고, 끝에서나 질문 위에서는 넘어가지 않는다', (app) async {
     await app.start();
     await app.open(AppStep.metadata);
     await app.tester.drag(find.byType(MediaFrame), const Offset(100, 0));
@@ -50,9 +49,9 @@ void main() {
     await app.tester.drag(find.byType(MediaFrame), const Offset(-100, 0));
     await app.settle();
     expect(currentName(app), '탱크용접_시공도면.pdf');
-    await app.tester.ensureVisible(find.byType(SharedInfoEditor));
+    await app.tester.ensureVisible(find.byType(QuestionEditor));
     await app.tester.pump();
-    await app.tester.drag(find.byType(SharedInfoEditor), const Offset(-150, 0), warnIfMissed: false);
+    await app.tester.drag(find.byType(QuestionEditor), const Offset(-150, 0), warnIfMissed: false);
     await app.settle();
     expect(currentName(app), '탱크용접_시공도면.pdf');
   });
@@ -69,18 +68,22 @@ void main() {
   appTest('위치 연결은 미리보기의 지금 시각을 질문에 연결하고 다시 누르면 푼다', (app) async {
     await app.start();
     await app.open(AppStep.metadata);
-    await app.tapNamed('위치 00:15 연결됨, 누르면 해제');
+    await app.tap(find.textContaining('00:15에서 묻기'));
+    await app.tapText('00:15 연결됨');
     expect(app.interviewUseCases.currentFile!.questions.first.position, isNull);
     FakePlayer.openPlayers.single.moveTo(22400);
-    await app.tapNamed('미리보기의 지금 위치 연결');
+    await app.tapText('지금 위치 연결');
     expect(app.interviewUseCases.currentFile!.questions.first.position, 22000);
     expect(find.text('00:22 연결됨'), findsOneWidget);
+    await app.tapText('완료');
+    expect(find.text('00:22에서 묻기'), findsOneWidget);
   });
 
   appTest('답변자를 켠 순서대로 고르고 이름을 직접 추가한다', (app) async {
     await app.start();
     await app.open(AppStep.metadata);
     await app.tapText('김명장');
+    await app.tapText('다른 사람');
     await app.tester.enterText(find.widgetWithText(TextBox, '다른 이름 입력'), '한명장');
     await app.settle();
     await app.tapText('추가');
@@ -89,16 +92,78 @@ void main() {
     expect(app.interviewUseCases.openInterview!.info.interviewees, ['정명장', '한명장']);
   });
 
-  appTest('입력한 질문은 파일을 넘겼다 돌아와도 남는다', (app) async {
+  appTest('추가한 질문은 파일을 넘겼다 돌아와도 남는다', (app) async {
     await app.start();
     await app.open(AppStep.metadata);
-    await app.tapText('직접 입력');
-    await app.tester.enterText(find.widgetWithText(TextBox, '질문을 입력하세요').last, '손목은 어떻게 하나요?');
+    await app.tapText('질문 추가');
+    await app.tester.enterText(find.widgetWithText(TextBox, '예: 이때 손목은 어떻게 하나요?'), '손목은 어떻게 하나요?');
     await app.settle();
+    await app.tapText('추가');
     await app.tapNamed('다음 파일');
     await app.tapNamed('이전 파일');
-    expect(find.text('손목은 어떻게 하나요?'), findsOneWidget);
+    expect(find.text('2. 손목은 어떻게 하나요?'), findsOneWidget);
     expect(find.text('질문 4개 · 1번 2, 2번 1, 3번 1'), findsOneWidget);
+  });
+
+  appTest('질문 메뉴에서 모든 파일에 묻고, 지운 질문은 되돌린다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    final question = app.interviewUseCases.currentFile!.questions.first.text;
+    await app.tap(find.textContaining('00:15에서 묻기'));
+    await app.tapNamed('질문 메뉴');
+    await app.tapText('모든 파일에 묻기');
+    final files = app.interviewUseCases.openInterview!.files;
+    expect(files.every((f) => f.questions.any((q) => q.text == question)), isTrue);
+    await app.tapNamed('질문 메뉴');
+    await app.tapText('삭제');
+    expect(app.interviewUseCases.currentFile!.questions, isEmpty);
+    await app.interviewUseCases.undo();
+    expect(app.interviewUseCases.currentFile!.questions.single.text, question);
+  });
+
+  appTest('제목을 지우면 정보 줄과 시작 버튼 위에서 알리고, 정보 시트에서 채운다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    await app.tapText('인터뷰 정보');
+    await app.tester.enterText(find.widgetWithText(TextBox, '탱크용접 작업영상 외 2개'), '');
+    await app.settle();
+    await app.tapText('완료');
+    expect(find.text('제목과 질문자를 입력하세요'), findsOneWidget);
+    expect(find.textContaining('· 제목과 질문자를 입력하세요'), findsOneWidget);
+  });
+
+  appTest('동영상, PDF, 이미지 미리보기를 차례로 밀어 끝까지 갔다가 돌아온다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    final names = [for (final file in app.interviewUseCases.openInterview!.files) file.name];
+    Future<void> swipe(double dx) async {
+      await app.tester.ensureVisible(find.byType(MediaFrame));
+      await app.settle();
+      await app.tester.drag(find.byType(MediaFrame), Offset(dx, 0));
+      await app.settle();
+    }
+
+    for (final name in names.skip(1)) {
+      await swipe(-150);
+      expect(currentName(app), name);
+    }
+    for (final name in names.reversed.skip(1)) {
+      await swipe(150);
+      expect(currentName(app), name);
+    }
+  });
+
+  appTest('동영상의 오른쪽을 두 번 누르면 5초 앞으로 옮긴다', (app) async {
+    await app.start();
+    await app.open(AppStep.metadata);
+    final player = FakePlayer.openPlayers.single..moveTo(10000);
+    final rect = app.tester.getRect(find.byType(MediaFrame));
+    final right = Offset(rect.right - 60, rect.center.dy);
+    await app.tester.tapAt(right);
+    await app.tester.pump(const Duration(milliseconds: 80));
+    await app.tester.tapAt(right);
+    await app.settle(const Duration(seconds: 1));
+    expect(player.positionMs, 15000);
   });
 
   appTest('파일이 하나면 여러 파일용 요소가 없다', (app) async {
@@ -114,11 +179,11 @@ void main() {
     expect(find.byType(FileSwitcher).hitTestable(), findsNothing);
   });
 
-  appTest('세로 영상의 틀은 380dp를 넘지 않고, 영상을 자르거나 늘리지 않는다', (app) async {
+  appTest('세로 영상의 틀은 230dp를 넘지 않고, 영상을 자르거나 늘리지 않는다', (app) async {
     await app.start(size: const Size(412, 915));
     await app.open(AppStep.metadata);
     final frame = app.tester.getSize(find.byType(MediaFrame));
-    expect(frame.height, lessThanOrEqualTo(MediaFrame.PORTRAIT_MAX_HEIGHT));
+    expect(frame.height, lessThanOrEqualTo(MediaFrame.PORTRAIT_HEIGHT));
     final video = app.tester.getSize(
       find.descendant(
         of: find.byType(MediaFrame),

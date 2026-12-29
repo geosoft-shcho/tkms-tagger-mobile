@@ -19,6 +19,8 @@ import 'roi_layer.dart';
 class MediaFrame extends StatefulWidget {
   static const double DEFAULT_ASPECT_RATIO = 16 / 9;
   static const double PORTRAIT_ASPECT_RATIO = 4 / 5;
+  /// 폰에서 세로 영상 아래의 질문이나 답변까지 보이는 높이
+  static const double PORTRAIT_HEIGHT = 230;
   static const double PORTRAIT_MAX_HEIGHT = 380;
   static const double PORTRAIT_MAX_HEIGHT_RATIO = 0.55;
   static const double MAX_ZOOM = 5;
@@ -38,7 +40,7 @@ class MediaFrame extends StatefulWidget {
   final ValueChanged<bool>? onZoomChanged;
   final VoidCallback? onEnterFullscreen;
 
-  /// 틀 위에 겹쳐 놓는 것(녹화 표시, 이름표)
+  /// 틀 위에 겹쳐 놓는 이름표
   final List<Widget> overlays;
 
   /// 부위를 가리지 않는 모서리에 놓는 카메라 화면
@@ -49,6 +51,9 @@ class MediaFrame extends StatefulWidget {
 
   /// 전체 화면에서는 남는 자리를 모두 쓴다.
   final bool isExpanded;
+
+  /// 세로 영상 틀의 높이 한도. 정하지 않으면 화면 크기에 맞춘다.
+  final double? portraitMaxHeight;
 
   const MediaFrame({
     super.key,
@@ -66,6 +71,7 @@ class MediaFrame extends StatefulWidget {
     this.pip,
     this.pipCorner = 0,
     this.isExpanded = false,
+    this.portraitMaxHeight,
   });
 
   /// [aspectRatio]를 지키며 [frame]에 들어가는 가장 큰 크기
@@ -151,12 +157,12 @@ class _MediaFrameState extends State<MediaFrame> {
     if (!widget.file.isPortraitVideo) {
       return AspectRatio(aspectRatio: MediaFrame.DEFAULT_ASPECT_RATIO, child: frame);
     }
-    final maxHeight = context.isPhone
-        ? MediaFrame.PORTRAIT_MAX_HEIGHT
+    final defaultMaxHeight = context.isPhone
+        ? MediaFrame.PORTRAIT_HEIGHT
         : MediaQuery.sizeOf(context).height * MediaFrame.PORTRAIT_MAX_HEIGHT_RATIO;
     return LayoutBuilder(
       builder: (context, constraints) => SizedBox(
-        height: min(constraints.maxWidth / MediaFrame.PORTRAIT_ASPECT_RATIO, maxHeight),
+        height: min(constraints.maxWidth / MediaFrame.PORTRAIT_ASPECT_RATIO, widget.portraitMaxHeight ?? defaultMaxHeight),
         child: frame,
       ),
     );

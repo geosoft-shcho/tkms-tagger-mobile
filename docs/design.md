@@ -23,12 +23,16 @@ lib/src/
 
 | 컴포넌트 | 역할 |
 |---|---|
-| `ScreenFrame` | 업무 화면의 틀. 상단, 통신 띠, 본문, 강조 버튼, 하단 메뉴 |
+| `ScreenFrame` | 업무 화면의 틀. 상단, 단계 탭, 통신 띠, 본문, 강조 버튼. 녹화 중에는 상단과 탭 대신 녹화 시간 줄을 둔다 |
+| `AppHeader`, `InterviewHeader`, `StepTabs` | 목록의 상단(로고, 이름, 계정), 인터뷰의 상단(목록으로, 제목, 메뉴)과 `준비 / 녹화 / 확인·전송` 탭 |
 | `MediaFrame` | 동영상·PDF·이미지·텍스트 뷰어. 원본 비율을 지키고 부위를 콘텐츠 기준 0~1 좌표로 그린다 |
 | `OrientationGuard` | 허용 방향과 가로 전체 화면 |
 | `AccordionList` | 하나만 펼쳐지는 답변 목록 |
-| `FileSwitcher`, `SwipeArea` | 파일 전환 줄과 스와이프 |
-| `IconAction`, `ToolGroup` | 이름 있는 아이콘 버튼(48dp 이상)과 묶음 |
+| `FileSwitcher`, `SwipeArea` | 준비 화면의 파일 전환 줄, 그리고 미리보기·원본·질문 카드를 밀어 넘기기 |
+| `PlaybackRow`, `PageActions` | 재생 버튼·막대·시간 한 줄, 문서의 쪽 넘기기 한 줄 |
+| `PickerButton`, `RowButton`, `LinkButton` | 지금 값을 보여주고 시트나 도구를 여는 버튼, 제목과 설명이 있는 목록 한 줄, 카드 제목 옆 글자 버튼 |
+| `interview_edit/` | 준비·녹화·확인·전송 어디서나 여는 인터뷰 메뉴, 정보, 파일 편집 시트 |
+| `IconAction`, `ToolRow` | 이름 있는 아이콘 버튼(48dp 이상)과 폭을 나눠 갖는 한 줄 |
 | `NetBanner` | 통신 띠. 정상이면 아무것도 그리지 않는다 |
 | `SurfaceCard` | 내용을 묶는 면. 카드 모양은 여기서만 정한다 |
 | `StatusBadge` | 상태를 아이콘, 글자, 옅은 바탕으로 함께 보여준다 |
@@ -53,10 +57,10 @@ lib/src/
 
 | 역할 (`AppPalette`) | 밝은 화면 | 어두운 화면 | 쓰는 곳 |
 |---|---|---|---|
-| `canvas` / `surface` | `#F4F6F9` / `#FFFFFF` | `#14171B` / `#1C1F24` | 화면 바탕 / 카드, 상단, 하단, 대화상자 |
+| `canvas` / `surface` | `#F4F6F9` / `#FFFFFF` | `#14171B` / `#1C1F24` | 화면 바탕 / 카드, 상단, 대화상자 |
 | `ink` / `sub` | `#17202C` / `#556070` | `#E8EAED` / `#A9B1BD` | 본문 / 보조 글자 |
 | `line` / `lineStrong` | `#DDE2E9` / `#7C8797` | `#33383F` / `#7A8494` | 나눔선 / 입력란과 칩의 테두리 |
-| `primary` / `onPrimary` / `primarySoft` | `#2B5788` / `#FFFFFF` / `#E3ECF6` | `#A7B8D1` / `#14171B` / `#2B3646` | 주 버튼, 선택, 현재 메뉴, 부위 표시 |
+| `primary` / `onPrimary` / `primarySoft` | `#2B5788` / `#FFFFFF` / `#E3ECF6` | `#A7B8D1` / `#14171B` / `#2B3646` | 주 버튼, 선택, 현재 탭, 부위 표시 |
 | `recording` / `onRecording` / `recordingSoft` | `#D3200F` / `#FFFFFF` / `#FDEAE7` | `#FF6A5A` / `#14171B` / `#43231F` | 녹화와 오류만 |
 | `success` / `successSoft` | `#1E7A45` / `#E2F3E9` | `#7CCB95` / `#1F3829` | 전송 완료, 다시 연결됨 |
 | `warning` / `warningSoft` | `#8A5A00` / `#FCF0D9` | `#E0A14A` / `#3D2F1A` | 전송 대기, 통신 안내, 보내기 전 주의 |
@@ -73,7 +77,7 @@ lib/src/
   | 본문, 입력란, 카드 제목 (`body`) | 16/24 | 18/26 |
   | 보조 설명, 시간 (`caption`) | 14/20 | 16/24 |
   | 배지, 아이콘 이름 (`label`) | 13/18 | 14/20 |
-  | 하단 메뉴 (`nav`) | 12/16 | 14/20 |
+  | 단계 탭 (`nav`) | 14/20 | 16/24 |
 
 - **간격** 4·8·12·16·24, **모서리** 8(배지)·12(버튼, 칩, 입력란)·16(카드, 대화상자)·원(계정).
 - **깊이**: 카드 1단계, 대화상자와 안내 띠 2단계. 어두운 화면은 그림자 없이 면의 색으로 구분한다.

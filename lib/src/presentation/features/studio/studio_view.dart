@@ -8,25 +8,32 @@ import '../../core/format.dart';
 import '../../core/media/answer_recorder.dart';
 import '../../core/themes/app_icons.dart';
 import '../../core/themes/app_theme.dart';
+import '../../core/widgets/add_question_dialog.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/app_dialog.dart';
-import '../../core/widgets/file_list_dialog.dart';
-import '../../core/widgets/file_switcher.dart';
 import '../../core/widgets/fullscreen_side_panel.dart';
 import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/media_frame.dart';
 import '../../core/widgets/orientation_guard.dart';
 import '../../core/widgets/screen_frame.dart';
+import '../../core/widgets/surface_card.dart';
 import '../../core/widgets/swipe_area.dart';
-import '../../core/widgets/tool_group.dart';
 import '../../core/widgets/waveform_view.dart';
 import '../../navigation/app_coordinator.dart';
+import '../interview_edit/interview_edit_flow.dart';
 import 'file_tools.dart';
 import 'studio_dialogs.dart';
 import 'studio_view_model.dart';
 
 /// S03. 원본을 함께 보며 질문하고 답변을 녹화한다.
 class StudioView extends StatelessWidget {
+  /// 원본 아래 조작 두 줄과 화면 여백의 높이
+  static const double _TOOLS_HEIGHT = 140;
+
+  /// 질문 카드와 답변자·녹화 방식 줄의 높이
+  static const double _QUESTION_HEIGHT = 225;
+  static const double _MIN_PORTRAIT_HEIGHT = 200;
+
   const StudioView({super.key});
 
   @override
@@ -42,78 +49,73 @@ class StudioView extends StatelessWidget {
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
         step: AppStep.studio,
-        title: viewModel.isRecording ? (viewModel.isPaused ? '일시정지' : '녹화 중') : null,
-        isRecording: viewModel.isRecording,
+        onTapMenu: () => showInterviewMenu(context, onSelectFile: viewModel.didSelectFile),
+        recordingBar: viewModel.isRecording ? _RecordingBar(viewModel) : null,
         body: _buildBody(context, viewModel, onEnterFullscreen),
         footer: _StudioFooter(viewModel),
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, StudioViewModel viewModel, VoidCallback onEnterFullscreen) {
-    final source = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSizes.SCREEN_PADDING,
-      children: [
-        if (viewModel.fileCount > 1)
-          FileSwitcher(
-            index: viewModel.fileIndex,
-            count: viewModel.fileCount,
-            summary: '${viewModel.file.type.label} · ${_summaryOf(viewModel.file)}',
-            isLocked: viewModel.isRecording,
-            onStep: viewModel.didStepFile,
-            onOpenList: () => _handleOpenList(context, viewModel),
-          ),
-        SwipeArea(
-          isEnabled: viewModel.fileCount > 1 && !viewModel.isRecording && !viewModel.isDrawing && !viewModel.isZoomed,
-          onStep: viewModel.didStepFile,
-          child: _buildFrame(context, viewModel, onEnterFullscreen: onEnterFullscreen),
-        ),
-        FileTools(viewModel),
-        if (viewModel.isRecording && viewModel.mode == RecordMode.audio)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppSizes.RADIUS_M),
-            child: SizedBox(
-              height: 72,
-              child: ValueListenableBuilder(
-                valueListenable: viewModel.levels,
-                builder: (context, levels, _) => WaveformView(levels: levels),
+  Widget _buildBody(BuildContext context, StudioViewModel viewModel, VoidCallback onEnterFullscreen) => LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= AppSizes.EXPANDED_WIDTH;
+          final source = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSizes.GAP_S,
+            children: [
+              SwipeArea(
+                isEnabled:
+                    viewModel.fileCount > 1 && !viewModel.isRecording && !viewModel.isDrawing && !viewModel.isZoomed,
+                onStep: viewModel.didStepFile,
+                child: _buildFrame(
+                  context,
+                  viewModel,
+                  onEnterFullscreen: onEnterFullscreen,
+                  portraitMaxHeight:
+                      (constraints.maxHeight - (isWide ? _TOOLS_HEIGHT : _TOOLS_HEIGHT + _QUESTION_HEIGHT))
+                          .clamp(_MIN_PORTRAIT_HEIGHT, isWide ? double.infinity : MediaFrame.PORTRAIT_MAX_HEIGHT),
+                ),
               ),
-            ),
-          ),
-      ],
-    );
-    final question = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSizes.SCREEN_PADDING,
-      children: [
-        _QuestionGroup(viewModel),
-        if (!viewModel.isRecording || viewModel.hasMultipleInterviewees) _IntervieweeGroup(viewModel),
-        if (viewModel.phase == RecordPhase.idle || viewModel.phase == RecordPhase.error) _ModeGroup(viewModel),
-      ],
-    );
-    const padding = EdgeInsets.all(AppSizes.SCREEN_PADDING);
-    if (MediaQuery.sizeOf(context).width < AppSizes.EXPANDED_WIDTH) {
-      return SingleChildScrollView(
-        padding: padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSizes.SCREEN_PADDING,
-          children: [source, question],
-        ),
+              FileTools(viewModel),
+              if (viewModel.isRecording) ToolPanel(viewModel),
+              if (viewModel.isRecording && viewModel.mode == RecordMode.audio)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSizes.RADIUS_M),
+                  child: SizedBox(
+                    height: 72,
+                    child: ValueListenableBuilder(
+                      valueListenable: viewModel.levels,
+                      builder: (context, levels, _) => WaveformView(levels: levels),
+                    ),
+                  ),
+                ),
+            ],
+          );
+          final question = _QuestionPanel(viewModel);
+          const padding = EdgeInsets.symmetric(horizontal: AppSizes.SCREEN_PADDING, vertical: AppSizes.GAP_M);
+          if (!isWide) {
+            return SingleChildScrollView(
+              padding: padding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSizes.GAP_S,
+                children: [source, question],
+              ),
+            );
+          }
+          // 태블릿 가로에서는 원본과 질문을 나란히 두고 따로 스크롤한다.
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 3, child: SingleChildScrollView(padding: padding, child: source)),
+              Expanded(flex: 2, child: SingleChildScrollView(padding: padding, child: question)),
+            ],
+          );
+        },
       );
-    }
-    // 태블릿 가로에서는 원본과 질문을 나란히 두고 따로 스크롤한다.
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(flex: 3, child: SingleChildScrollView(padding: padding, child: source)),
-        Expanded(flex: 2, child: SingleChildScrollView(padding: padding, child: question)),
-      ],
-    );
-  }
 
-  Widget _buildFrame(BuildContext context, StudioViewModel viewModel, {VoidCallback? onEnterFullscreen}) {
+  Widget _buildFrame(BuildContext context, StudioViewModel viewModel, {VoidCallback? onEnterFullscreen, double? portraitMaxHeight}) {
     final isExpanded = onEnterFullscreen == null;
     final canShowPip = !isExpanded && viewModel.mode == RecordMode.videoAudio && !viewModel.isDrawing;
     final isLocked = viewModel.isRecording || viewModel.isDrawing;
@@ -131,7 +133,7 @@ class StudioView extends StatelessWidget {
       isExpanded: isExpanded,
       pip: canShowPip ? _CameraPip(viewModel) : null,
       pipCorner: viewModel.pipCorner,
-      overlays: [if (viewModel.isRecording) Positioned(left: AppSizes.GAP_S, top: AppSizes.GAP_S, child: _RecordingBadge(viewModel))],
+      portraitMaxHeight: portraitMaxHeight,
     );
   }
 
@@ -143,70 +145,53 @@ class StudioView extends StatelessWidget {
         children: [
           Text(viewModel.question, maxLines: 2, overflow: TextOverflow.ellipsis),
           FileTools(viewModel),
+          ToolPanel(viewModel),
         ],
       );
-
-  Future<void> _handleOpenList(BuildContext context, StudioViewModel viewModel) async {
-    final fileId = await showAppDialog<String>(
-      context,
-      (_) => FileListDialog(
-        files: viewModel.interview!.files,
-        currentFileId: viewModel.file.id,
-        summaryOf: _summaryOf,
-      ),
-    );
-    if (fileId != null) viewModel.didSelectFile(fileId);
-  }
-
-  static String _summaryOf(SourceFile file) {
-    final remaining = file.remainingQuestionCount;
-    return '${remaining > 0 ? '남은 질문 $remaining개' : '답변 완료'} · 답변 ${file.annotations.length}건';
-  }
 }
 
 /// `파일 2/3 · 질문 1 / 2`
 String _positionTextOf(StudioViewModel viewModel) {
   final filePosition = viewModel.fileCount > 1 ? '파일 ${viewModel.fileIndex + 1}/${viewModel.fileCount} · ' : '';
-  return '$filePosition질문 ${viewModel.questionIndex + 1} / ${viewModel.questions.length}';
+  return '$filePosition질문 ${viewModel.questionIndex + 1}/${viewModel.questions.length}';
 }
 
-Future<void> _handleAddInterviewee(BuildContext context, StudioViewModel viewModel) async {
-  final name = await showAppDialog<String>(
-    context,
-    (_) => AddIntervieweeDialog(suggestions: viewModel.intervieweeSuggestions),
-  );
-  if (name != null) await viewModel.didAddInterviewee(name);
-}
+/// 녹화 중 맨 위 줄: `녹화 중 00:12 · 박명장`
+class _RecordingBar extends StatelessWidget {
+  static const double _HEIGHT = 60;
 
-class _RecordingBadge extends StatelessWidget {
   final StudioViewModel viewModel;
 
-  const _RecordingBadge(this.viewModel);
+  const _RecordingBar(this.viewModel);
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSizes.GAP_M, vertical: AppSizes.GAP_XS),
-        decoration: BoxDecoration(
-          color: AppPalette.LIGHT.recording,
-          borderRadius: BorderRadius.circular(AppSizes.RADIUS_FULL),
-        ),
+        constraints: const BoxConstraints(minHeight: _HEIGHT),
+        padding: const EdgeInsets.symmetric(horizontal: AppSizes.SCREEN_PADDING, vertical: AppSizes.GAP_S),
+        color: viewModel.isPaused ? context.palette.letterbox : AppPalette.LIGHT.recording,
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           spacing: AppSizes.GAP_S,
           children: [
             Icon(
               viewModel.isPaused ? FluentIcons.pause : FluentIcons.circle_fill,
-              size: AppSizes.GAP_S,
+              size: AppSizes.ICON_XS,
               color: context.palette.onMedia,
             ),
-            ValueListenableBuilder(
-              valueListenable: viewModel.elapsedMs,
-              builder: (context, elapsedMs, _) => Text(
-                '${viewModel.isPaused ? '일시정지' : '녹화'} ${formatTime(elapsedMs)}'
-                '${viewModel.hasMultipleInterviewees ? ' · ${viewModel.interviewee}' : ''}',
-                style: context.typography.bodyStrong!.copyWith(
-                  color: context.palette.onMedia,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: ValueListenableBuilder(
+                  valueListenable: viewModel.elapsedMs,
+                  builder: (context, elapsedMs, _) => Text(
+                    '${viewModel.isPaused ? '일시정지' : '녹화 중'} ${formatTime(elapsedMs)}'
+                    '${viewModel.hasMultipleInterviewees ? ' · ${viewModel.interviewee}' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.typography.bodyLarge!.copyWith(
+                      color: context.palette.onMedia,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -244,167 +229,93 @@ class _CameraPip extends StatelessWidget {
       );
 }
 
-class _QuestionGroup extends StatelessWidget {
+/// 질문과 녹화 설정. 도구를 열면 이 자리에 도구가 들어온다.
+class _QuestionPanel extends StatelessWidget {
   final StudioViewModel viewModel;
 
-  const _QuestionGroup(this.viewModel);
+  const _QuestionPanel(this.viewModel);
 
   @override
-  Widget build(BuildContext context) => ToolGroup(
-        icon: FluentIcons.bulleted_list,
-        title: '질문',
-        trailing: '${_positionTextOf(viewModel)}${viewModel.isQuestionAnswered ? ' · 답변 완료' : ''}',
-        semanticsLabel: '질문 조작',
+  Widget build(BuildContext context) {
+    if (viewModel.panel != null && !viewModel.isRecording) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.GAP_S,
         children: [
-          Text(viewModel.question, style: context.typography.title),
-          if (!viewModel.isRecording)
-            ToolRow(
-              children: [
-                if (!viewModel.hasSingleQuestion) ...[
-                  IconAction(
-                    icon: FluentIcons.chevron_left,
-                    name: '이전 질문',
-                    label: '이전 질문',
-                    onPressed: viewModel.canGoPreviousQuestion ? () => viewModel.didStepQuestion(-1) : null,
-                  ),
-                  IconAction(
-                    icon: FluentIcons.chevron_right,
-                    name: '다음 질문',
-                    label: '다음 질문',
-                    onPressed: viewModel.canGoNextQuestion ? () => viewModel.didStepQuestion(1) : null,
-                  ),
-                ],
-                IconAction(
-                  icon: FluentIcons.add,
-                  name: '질문 추가',
-                  label: '질문 추가',
-                  onPressed: () => _handleAddQuestion(context),
-                ),
-              ],
-            ),
+          ToolPanel(viewModel),
+          Text(_positionTextOf(viewModel), style: context.typography.caption),
+          Text(viewModel.question, style: context.typography.bodyStrong),
         ],
       );
-
-  Future<void> _handleAddQuestion(BuildContext context) async {
-    final question = await showAppDialog<String>(context, (_) => const AddQuestionDialog());
-    if (question != null) await viewModel.didAddQuestion(question);
-  }
-}
-
-class _IntervieweeGroup extends StatelessWidget {
-  final StudioViewModel viewModel;
-
-  const _IntervieweeGroup(this.viewModel);
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = viewModel.interviewee;
-    if (viewModel.isRecording) {
-      return ToolGroup(
-        icon: FluentIcons.contact,
-        title: '답변자',
-        trailing: '$selected 녹화 중',
-        semanticsLabel: '답변자',
-      );
     }
-    final interviewees = viewModel.interviewees;
-    return ToolGroup(
-      icon: FluentIcons.contact,
-      title: '답변자',
-      trailing: viewModel.hasMultipleInterviewees
-          ? '이 질문 답변 ${interviewees.where(viewModel.hasAnswered).length} / ${interviewees.length}명'
-          : selected,
-      semanticsLabel: '답변자 선택',
+    final interviewee = viewModel.interviewee;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSizes.GAP_S,
       children: [
-        Wrap(
-          spacing: AppSizes.GAP_S,
-          runSpacing: AppSizes.GAP_S,
-          children: [
-            if (viewModel.hasMultipleInterviewees)
-              for (final name in interviewees) _buildInterviewee(name, isSelected: name == selected),
-            _buildSized(IconAction(
-              icon: FluentIcons.add,
-              name: '답변자 추가',
-              label: '답변자 추가',
-              onPressed: () => _handleAddInterviewee(context, viewModel),
-            )),
-          ],
+        SwipeArea(
+          isEnabled: !viewModel.isRecording,
+          onStep: viewModel.didStepQuestion,
+          child: _buildQuestion(context),
         ),
-        if (viewModel.hasAnswered(selected) && !viewModel.isDone)
-          Text('$selected님은 이 질문에 이미 답변했습니다. 녹화하면 그 답변을 바꿉니다.', style: context.typography.caption),
-      ],
-    );
-  }
-
-  Widget _buildInterviewee(String name, {required bool isSelected}) {
-    final hasAnswered = viewModel.hasAnswered(name);
-    return _buildSized(IconAction(
-      icon: hasAnswered ? FluentIcons.accept : FluentIcons.contact,
-      name: hasAnswered ? '$name, 이 질문 답변함' : name,
-      label: name,
-      isOn: isSelected,
-      onPressed: () => viewModel.didTapInterviewee(name),
-    ));
-  }
-
-  Widget _buildSized(Widget action) =>
-      ConstrainedBox(constraints: const BoxConstraints(minWidth: 88, maxWidth: 160), child: action);
-}
-
-class _ModeGroup extends StatelessWidget {
-  final StudioViewModel viewModel;
-
-  const _ModeGroup(this.viewModel);
-
-  @override
-  Widget build(BuildContext context) {
-    final isAudio = viewModel.mode == RecordMode.audio;
-    final isBack = viewModel.facing == CameraFacing.back;
-    return ToolGroup(
-      icon: AppIcons.RECORD,
-      title: '녹화 방식',
-      trailing: isAudio ? '음성만 녹음' : '영상+음성 녹화 · ${isBack ? '뒤' : '앞'} 카메라',
-      semanticsLabel: '녹화 방식',
-      children: [
-        ToolRow(
-          children: [
-            IconAction(
-              icon: FluentIcons.camera,
-              name: '영상+음성으로 녹화',
-              label: '영상+음성',
-              isOn: !isAudio,
-              onPressed: () => viewModel.didTapMode(RecordMode.videoAudio),
-            ),
-            IconAction(
-              icon: FluentIcons.microphone,
-              name: '음성만 녹음',
-              label: '음성만',
-              isOn: isAudio,
-              onPressed: () => viewModel.didTapMode(RecordMode.audio),
-            ),
-          ],
-        ),
-        if (!isAudio)
+        if (!viewModel.isRecording)
           ToolRow(
             children: [
-              IconAction(
-                icon: FluentIcons.camera,
-                name: '뒤 카메라로 녹화',
-                label: '뒤 카메라',
-                isOn: isBack,
-                onPressed: () => viewModel.didTapFacing(CameraFacing.back),
+              PickerButton(
+                icon: FluentIcons.contact,
+                name: '답변자',
+                label: viewModel.hasMultipleInterviewees
+                    ? '$interviewee ${viewModel.interviewees.where(viewModel.hasAnswered).length}/${viewModel.interviewees.length}명'
+                    : interviewee,
+                onPressed: () => _handleInterviewee(context),
               ),
-              IconAction(
-                icon: FluentIcons.front_camera,
-                name: '앞 카메라로 녹화',
-                label: '앞 카메라',
-                isOn: !isBack,
-                onPressed: () => viewModel.didTapFacing(CameraFacing.front),
-              ),
+              if (!viewModel.isDone)
+                PickerButton(
+                  icon: viewModel.mode == RecordMode.audio ? FluentIcons.microphone : FluentIcons.camera,
+                  name: '녹화 방식',
+                  label: viewModel.mode == RecordMode.audio
+                      ? '음성만'
+                      : '영상+음성 ${viewModel.facing == CameraFacing.back ? '뒤' : '앞'}',
+                  onPressed: () => showAppDialog<void>(context, (_) => RecordModeDialog(viewModel)),
+                ),
             ],
           ),
+        if (viewModel.hasAnswered(interviewee) && !viewModel.isDone && !viewModel.isRecording)
+          Text('$interviewee님은 이 질문에 이미 답변했습니다. 녹화하면 그 답변을 바꿉니다.', style: context.typography.caption),
       ],
     );
+  }
+
+  Widget _buildQuestion(BuildContext context) => SurfaceCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSizes.GAP_S,
+          children: [
+            if (viewModel.isRecording)
+              Text(_positionTextOf(viewModel), style: context.typography.caption)
+            else
+              PickerButton(
+                name: '질문 목록',
+                label: '${_positionTextOf(viewModel)}${viewModel.isQuestionAnswered ? ' · 답변 완료' : ''}',
+                onPressed: () => _handleQuestionList(context),
+              ),
+            Text(viewModel.question, style: context.typography.title),
+          ],
+        ),
+      );
+
+  Future<void> _handleInterviewee(BuildContext context) async {
+    final name = await showAppDialog<String>(context, (_) => IntervieweeDialog(viewModel));
+    if (name != null) await viewModel.didAddInterviewee(name);
+  }
+
+  Future<void> _handleQuestionList(BuildContext context) async {
+    final choice = await showAppDialog<QuestionChoice>(context, (_) => QuestionListDialog(viewModel));
+    if (choice == null || !context.mounted) return;
+    final fileId = choice.fileId;
+    if (fileId != null) return viewModel.didSelectQuestion(fileId, choice.index);
+    final question = await showAppDialog<String>(context, (_) => AddQuestionDialog(file: viewModel.file));
+    if (question != null) await viewModel.didAddQuestion(question);
   }
 }
 
@@ -415,6 +326,11 @@ class _StudioFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (viewModel.phase) {
+        RecordPhase.idle || RecordPhase.error when viewModel.panel != null => PrimaryButton(
+            icon: FluentIcons.accept,
+            label: viewModel.isDrawing ? '표시 완료' : '구간 조절 완료',
+            onPressed: () => viewModel.didTapPanel(viewModel.panel!),
+          ),
         RecordPhase.idle || RecordPhase.error => PrimaryButton(
             icon: AppIcons.RECORD,
             label: '녹화 시작',
@@ -471,29 +387,14 @@ class _StudioFooter extends StatelessWidget {
         if (viewModel.isCopyFailed)
           Text('기기에 사본을 저장하지 못했습니다. 답변은 앱에 보관했습니다.', style: context.typography.caption),
         if (savedNotice.isNotEmpty) Text(savedNotice, style: context.typography.caption),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSizes.GAP_S,
-            children: [
-              IconAction(
-                icon: FluentIcons.refresh,
-                name: viewModel.hasMultipleInterviewees ? '${viewModel.interviewee} 다시 녹화' : '다시 녹화',
-                onPressed: viewModel.didTapRecordAgain,
-              ),
-              Expanded(
-                child: ChoiceButton(
-                  icon: FluentIcons.contact,
-                  label: next == null ? '다른 답변자' : '$next 추가 녹화',
-                  onPressed: () => next == null
-                      ? _handleAddInterviewee(context, viewModel)
-                      : viewModel.didTapInterviewee(next),
-                ),
-              ),
-              Expanded(child: _buildNext()),
-            ],
-          ),
+        ToolRow(
+          children: [
+            ChoiceButton(label: '다시 녹화', onPressed: viewModel.didTapRecordAgain),
+            if (next != null)
+              ChoiceButton(label: '$next 추가 녹화', onPressed: () => viewModel.didTapInterviewee(next)),
+          ],
         ),
+        _buildNext(),
       ],
     );
   }

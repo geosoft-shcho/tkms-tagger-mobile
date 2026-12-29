@@ -167,8 +167,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
 /// 글자 크기와 줄 높이. 폰은 모바일 표준 크기, 태블릿은 보는 거리가 멀어 한 단계 크게 쓴다.
 enum AppTypeScale {
-  phone(title: (24, 32), subtitle: (20, 28), heading: (18, 26), body: (16, 24), caption: (14, 20), label: (13, 18), nav: (12, 16)),
-  tablet(title: (28, 36), subtitle: (22, 30), heading: (20, 28), body: (18, 26), caption: (16, 24), label: (14, 20), nav: (14, 20));
+  phone(title: (24, 32), subtitle: (20, 28), heading: (18, 26), body: (16, 24), caption: (14, 20), label: (13, 18), nav: (14, 20)),
+  tablet(title: (28, 36), subtitle: (22, 30), heading: (20, 28), body: (18, 26), caption: (16, 24), label: (14, 20), nav: (16, 24));
 
   /// (글자 크기, 줄 높이)
   final (double, double) title;
@@ -263,7 +263,7 @@ extension AppThemeContext on BuildContext {
   /// 배지와 아이콘 버튼에 붙는 작은 이름
   TextStyle get labelStyle => _smallStyle(typeScale.label);
 
-  /// 하단 메뉴의 이름
+  /// 단계 탭의 이름
   TextStyle get navStyle => _smallStyle(typeScale.nav);
 
   TextStyle _smallStyle((double, double) type) =>

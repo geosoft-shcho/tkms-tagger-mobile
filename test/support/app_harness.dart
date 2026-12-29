@@ -19,6 +19,7 @@ import 'package:tkms_tagger/src/presentation/app_view_model.dart';
 import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
 import 'package:tkms_tagger/src/presentation/core/media/answer_recorder.dart';
 import 'package:tkms_tagger/src/presentation/core/media/media_player.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/app_buttons.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
 import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
 import 'package:tkms_tagger/src/presentation/tagger_app.dart';
@@ -155,8 +156,9 @@ class AppHarness {
 
   Future<void> tapText(String text) => tap(find.text(text));
 
-  /// 이름이 [name]인 아이콘 버튼
-  Finder named(String name) => find.byWidgetPredicate((w) => w is IconAction && w.name == name);
+  /// 이름이 [name]인 아이콘 버튼이나 고르기 버튼
+  Finder named(String name) =>
+      find.byWidgetPredicate((w) => (w is IconAction && w.name == name) || (w is PickerButton && w.name == name));
 
   Future<void> tapNamed(String name) => tap(named(name));
 

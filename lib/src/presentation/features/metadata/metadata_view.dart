@@ -2,11 +2,10 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../domain/entities/source_file.dart';
+import '../../core/media/media_player.dart';
 import '../../core/media_type_icon.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/app_buttons.dart';
-import '../../core/widgets/app_dialog.dart';
-import '../../core/widgets/file_list_dialog.dart';
 import '../../core/widgets/file_switcher.dart';
 import '../../core/widgets/fullscreen_side_panel.dart';
 import '../../core/widgets/icon_action.dart';
@@ -15,12 +14,14 @@ import '../../core/widgets/orientation_guard.dart';
 import '../../core/widgets/page_actions.dart';
 import '../../core/widgets/player_controls.dart';
 import '../../core/widgets/screen_frame.dart';
+import '../../core/widgets/surface_card.dart';
 import '../../core/widgets/swipe_area.dart';
-import '../../core/widgets/tool_group.dart';
 import '../../navigation/app_coordinator.dart';
+import '../add_files/add_files_flow.dart';
+import '../interview_edit/interview_edit_flow.dart';
+import 'interviewee_picker.dart';
 import 'metadata_view_model.dart';
 import 'question_editor.dart';
-import 'shared_info_editor.dart';
 
 /// S02. 인터뷰 준비. 한 번에 파일 하나를 미리보며 질문을 준비한다.
 class MetadataView extends StatefulWidget {
@@ -49,19 +50,6 @@ class _MetadataViewState extends State<MetadataView> {
     });
   }
 
-  Future<void> _handleOpenList(MetadataViewModel viewModel) async {
-    final fileId = await showAppDialog<String>(
-      context,
-      (_) => FileListDialog(
-        files: viewModel.interview!.files,
-        currentFileId: viewModel.file.id,
-        summaryOf: (file) =>
-            '질문 ${file.questions.length}개${file.questions.any((q) => q.position != null) ? ' · 위치 연결 있음' : ''}',
-      ),
-    );
-    if (fileId != null) viewModel.didSelectFile(fileId);
-  }
-
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<MetadataViewModel>();
@@ -75,6 +63,7 @@ class _MetadataViewState extends State<MetadataView> {
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
         step: AppStep.metadata,
+        onTapMenu: () => showInterviewMenu(context),
         body: _buildBody(context, viewModel, onEnterFullscreen),
         footer: _buildFooter(context, viewModel),
       ),
@@ -82,63 +71,124 @@ class _MetadataViewState extends State<MetadataView> {
   }
 
   Widget _buildBody(BuildContext context, MetadataViewModel viewModel, VoidCallback onEnterFullscreen) {
-    final preview = [
-      if (viewModel.interview!.hasMultipleFiles) _buildSwitcher(viewModel),
-      _buildPreview(context, viewModel, onEnterFullscreen),
-    ];
-    final editors = [QuestionEditor(viewModel), SharedInfoEditor(viewModel)];
+    final source = [IntervieweePicker(viewModel), _buildSource(context, viewModel, onEnterFullscreen)];
+    final editors = [QuestionEditor(viewModel), _buildInfo(context, viewModel)];
     Widget column(List<Widget> children) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSizes.SCREEN_PADDING,
+          spacing: AppSizes.GAP_M,
           children: children,
         );
     return SingleChildScrollView(
       controller: _scrollController,
       padding: const EdgeInsets.all(AppSizes.SCREEN_PADDING),
       child: MediaQuery.sizeOf(context).width < AppSizes.MEDIUM_WIDTH
-          ? column([...preview, ...editors])
+          ? column([...source, ...editors])
           : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSizes.GAP_XL,
-              children: [Expanded(child: column(preview)), Expanded(child: column(editors))],
+              children: [Expanded(child: column(source)), Expanded(child: column(editors))],
             ),
     );
   }
 
-  Widget _buildSwitcher(MetadataViewModel viewModel) => FileSwitcher(
-        index: viewModel.fileIndex,
-        count: viewModel.interview!.files.length,
-        summary: '${viewModel.file.type.label} · 질문 ${viewModel.file.questions.length}개',
-        onStep: viewModel.didStepFile,
-        onOpenList: () => _handleOpenList(viewModel),
-      );
-
-  Widget _buildPreview(BuildContext context, MetadataViewModel viewModel, VoidCallback onEnterFullscreen) {
-    final file = viewModel.file;
-    final order = viewModel.interview!.hasMultipleFiles ? '${viewModel.fileIndex + 1}. ' : '';
-    return ToolGroup(
-      icon: file.type.icon,
-      title: '미리보기',
-      trailing: '$order${file.name}',
-      semanticsLabel: '미리보기: ${file.name}',
-      children: [
-        SwipeArea(
-          isEnabled: viewModel.interview!.hasMultipleFiles && !viewModel.isZoomed,
-          onStep: viewModel.didStepFile,
-          child: _buildFrame(viewModel, onEnterFullscreen: onEnterFullscreen),
-        ),
-        if (file.type == MediaType.video) ..._buildVideoControls(viewModel, hasLabels: true),
-        if (file.type.isDocument)
-          ToolRow(
-            children: buildPageActions(
-              context,
+  /// 원본 하나와 파일 전환 줄. 줄이나 미리보기를 밀면 앞뒤 파일로 넘어간다.
+  Widget _buildSource(BuildContext context, MetadataViewModel viewModel, VoidCallback onEnterFullscreen) {
+    final file = viewModel.file, files = viewModel.interview!.files;
+    final hasMultipleFiles = files.length > 1;
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.GAP_S,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(hasMultipleFiles ? '원본 ${files.length}개' : '원본', style: context.typography.bodyStrong),
+              ),
+              if (hasMultipleFiles)
+                LinkButton(label: '편집', onPressed: () => showFileList(context))
+              else
+                LinkButton(label: '파일 추가', onPressed: () => startAddFiles(context, isForOpenInterview: true)),
+            ],
+          ),
+          if (hasMultipleFiles)
+            FileSwitcher(
+              index: viewModel.fileIndex,
+              count: files.length,
+              summary: '${file.type.label} · 질문 ${file.questions.length}개',
+              onStep: viewModel.didStepFile,
+              onOpenList: () => showFileList(context),
+            ),
+          SwipeArea(
+            isEnabled: hasMultipleFiles && !viewModel.isZoomed,
+            onStep: viewModel.didStepFile,
+            child: _buildSkippable(viewModel, _buildFrame(viewModel, onEnterFullscreen: onEnterFullscreen)),
+          ),
+          if (file.type == MediaType.video) _buildPlayback(viewModel),
+          if (file.type.isDocument)
+            PageActions(
               type: file.type,
               page: viewModel.page,
               pageCount: viewModel.pageCount,
               onStep: viewModel.didTapPage,
             ),
+          Text(
+            '${hasMultipleFiles ? '${viewModel.fileIndex + 1}. ' : ''}${file.name}',
+            style: context.typography.caption,
           ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  /// 동영상의 왼쪽이나 오른쪽을 두 번 누르면 5초씩 옮긴다. 문서의 두 번 누르기는 확대다.
+  Widget _buildSkippable(MetadataViewModel viewModel, Widget frame) {
+    if (viewModel.file.type != MediaType.video) return frame;
+    return LayoutBuilder(
+      builder: (context, constraints) => GestureDetector(
+        onDoubleTapDown: (details) => viewModel.didTapSkip(
+          details.localPosition.dx < constraints.maxWidth / 2 ? -MetadataViewModel.SKIP_MS : MetadataViewModel.SKIP_MS,
+        ),
+        onDoubleTap: () {},
+        child: frame,
+      ),
+    );
+  }
+
+  Widget _buildPlayback(MetadataViewModel viewModel) => PlayerBuilder(
+        slot: viewModel.slot,
+        builder: (context, player) => PlaybackRow(
+          player: player,
+          onTapPlay: viewModel.didTapPlay,
+          bar: SeekBar(
+            positionMs: player?.positionMs ?? 0,
+            durationMs: player?.durationMs ?? 0,
+            onSeek: viewModel.didSeek,
+          ),
+        ),
+      );
+
+  Widget _buildPlayAction(MetadataViewModel viewModel, MediaPlayer? player) {
+    final isPlaying = player?.isPlaying ?? false;
+    return IconAction(
+      icon: isPlaying ? FluentIcons.pause : FluentIcons.play,
+      name: isPlaying ? '정지' : '재생',
+      onPressed: player == null ? null : viewModel.didTapPlay,
+    );
+  }
+
+  Widget _buildInfo(BuildContext context, MetadataViewModel viewModel) {
+    final info = viewModel.interview!.info;
+    final isComplete = info.title.trim().isNotEmpty && info.interviewer.trim().isNotEmpty;
+    return SurfaceCard(
+      isHighlighted: !isComplete,
+      child: RowButton(
+        title: '인터뷰 정보',
+        detail: isComplete ? '${info.title} · 질문자 ${info.interviewer}' : '제목과 질문자를 입력하세요',
+        detailColor: isComplete ? null : context.palette.recording,
+        icon: FluentIcons.chevron_right,
+        onPressed: () => showInterviewInfo(context),
+      ),
     );
   }
 
@@ -153,42 +203,32 @@ class _MetadataViewState extends State<MetadataView> {
         isExpanded: onEnterFullscreen == null,
       );
 
-  List<Widget> _buildVideoControls(MetadataViewModel viewModel, {required bool hasLabels}) => [
+  /// 가로 전체 화면의 재생 조작
+  List<Widget> _buildFullscreenControls(MetadataViewModel viewModel) => [
+        PlayerBuilder(
+          slot: viewModel.slot,
+          builder: (context, player) => ToolRow(
+            children: [
+              IconAction(
+                icon: FluentIcons.double_chevron_left,
+                name: '5초 뒤로',
+                onPressed: player == null ? null : () => viewModel.didTapSkip(-MetadataViewModel.SKIP_MS),
+              ),
+              _buildPlayAction(viewModel, player),
+              IconAction(
+                icon: FluentIcons.double_chevron_right,
+                name: '5초 앞으로',
+                onPressed: player == null ? null : () => viewModel.didTapSkip(MetadataViewModel.SKIP_MS),
+              ),
+            ],
+          ),
+        ),
         PlayerBuilder(
           slot: viewModel.slot,
           builder: (context, player) => PlayerProgress(
             positionMs: player?.positionMs ?? 0,
             durationMs: player?.durationMs ?? 0,
           ),
-        ),
-        PlayerBuilder(
-          slot: viewModel.slot,
-          builder: (context, player) {
-            final isPlaying = player?.isPlaying ?? false;
-            final playName = isPlaying ? '정지' : '재생';
-            return ToolRow(
-              children: [
-                IconAction(
-                  icon: isPlaying ? FluentIcons.pause : FluentIcons.play,
-                  name: playName,
-                  label: hasLabels ? playName : null,
-                  onPressed: player == null ? null : viewModel.didTapPlay,
-                ),
-                IconAction(
-                  icon: FluentIcons.double_chevron_left,
-                  name: '5초 뒤로',
-                  label: hasLabels ? '5초 뒤로' : null,
-                  onPressed: player == null ? null : () => viewModel.didTapSkip(-MetadataViewModel.SKIP_MS),
-                ),
-                IconAction(
-                  icon: FluentIcons.double_chevron_right,
-                  name: '5초 앞으로',
-                  label: hasLabels ? '5초 앞으로' : null,
-                  onPressed: player == null ? null : () => viewModel.didTapSkip(MetadataViewModel.SKIP_MS),
-                ),
-              ],
-            );
-          },
         ),
       ];
 
@@ -210,7 +250,7 @@ class _MetadataViewState extends State<MetadataView> {
       title: '$order${viewModel.file.name}',
       onExit: onExit,
       children: [
-        ..._buildVideoControls(viewModel, hasLabels: false).reversed,
+        ..._buildFullscreenControls(viewModel),
         if (files.length > 1)
           Wrap(
             spacing: AppSizes.GAP_S,

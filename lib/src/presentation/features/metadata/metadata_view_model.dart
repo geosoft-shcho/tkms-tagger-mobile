@@ -11,7 +11,6 @@ import '../../navigation/app_coordinator.dart';
 
 class MetadataViewModel extends StepViewModel {
   static const int SKIP_MS = 5000;
-  static const List<String> COMMON_QUESTIONS = ['왜 그렇게 하셨나요?', '무엇을 보고 판단하나요?', '초보자가 자주 하는 실수는?'];
 
   final InterviewUseCases _interviewUseCases;
   final AppViewModel _appViewModel;
@@ -27,7 +26,9 @@ class MetadataViewModel extends StepViewModel {
   /// 쪽수를 아는 파일. 같은 파일로 돌아오면 뷰어가 쪽수를 다시 알리지 않는다.
   String? _pagedFileId;
   bool _isZoomed = false;
-  bool _isMoreOpen = false;
+
+  /// 펼쳐서 고치는 중인 질문
+  int? _editingIndex;
 
   MetadataViewModel(
     this._interviewUseCases,
@@ -52,18 +53,13 @@ class MetadataViewModel extends StepViewModel {
   /// 확대한 상태에서는 밀기를 원본 이동으로 쓴다.
   bool get isZoomed => _isZoomed;
 
-  bool get isMoreOpen => _isMoreOpen;
+  int? get editingIndex => _editingIndex;
 
   bool get canStart => interview!.info.isComplete;
 
   /// 최근 답변자와 이미 고른 답변자
   List<String> get intervieweeOptions =>
       {..._interviewUseCases.recentInterviewees, ...interview!.info.interviewees}.toList();
-
-  List<String> get suggestedQuestions => [
-        for (final text in COMMON_QUESTIONS)
-          if (!file.questions.any((q) => q.text == text)) text,
-      ];
 
   /// `질문 3개 · 1번 1, 2번 1, 3번 1`
   String get startSummary {
@@ -77,7 +73,8 @@ class MetadataViewModel extends StepViewModel {
         : interview.hasMultipleFiles
             ? '질문 $total개 · ${[for (final (i, count) in counts.indexed) '${i + 1}번 $count'].join(', ')}'
             : '질문 $total개';
-    return canStart ? summary : '$summary · 답변자·제목·질문자를 채우세요';
+    if (canStart) return summary;
+    return '$summary · ${interview.info.interviewees.isEmpty ? '답변자를 고르세요' : '제목과 질문자를 입력하세요'}';
   }
 
   /// `00:15` 또는 `3쪽`
@@ -119,6 +116,7 @@ class MetadataViewModel extends StepViewModel {
       _page = _pageCount = 1;
     }
     _isZoomed = false;
+    _editingIndex = null;
     if (current.type != MediaType.video || !current.isDownloaded) {
       unawaited(slot.close());
       return;
@@ -156,6 +154,8 @@ class MetadataViewModel extends StepViewModel {
     if (player != null) unawaited(player.seekTo((player.positionMs + offsetMs).clamp(0, player.durationMs)));
   }
 
+  void didSeek(int positionMs) => unawaited(slot.player?.seekTo(positionMs));
+
   void didTapPage(int offset) {
     _page = (_page + offset).clamp(1, _pageCount);
     _isZoomed = false;
@@ -171,19 +171,26 @@ class MetadataViewModel extends StepViewModel {
 
   void didSelectFile(String fileId) => _interviewUseCases.selectFile(fileId);
 
-  Future<void> didTapMoveFileForward() => _interviewUseCases.moveFileForward(file.id);
-
-  Future<void> didTapRemoveFile() => _interviewUseCases.removeFile(file.id);
-
   // 예상 질문
 
   Future<void> didTapAddQuestion(String text) => _interviewUseCases.addQuestion(text);
 
   Future<void> didEditQuestion(int index, String text) => _interviewUseCases.editQuestion(index, text);
 
-  Future<void> didTapRemoveQuestion(int index) => _interviewUseCases.removeQuestion(index);
+  void didTapQuestion(int? index) {
+    _editingIndex = index;
+    notifyListeners();
+  }
 
-  Future<void> didTapMoveQuestionUp(int index) => _interviewUseCases.moveQuestionUp(index);
+  Future<void> didTapRemoveQuestion(int index) {
+    _editingIndex = null;
+    return _interviewUseCases.removeQuestion(index);
+  }
+
+  Future<void> didTapMoveQuestionUp(int index) {
+    _editingIndex = index - 1;
+    return _interviewUseCases.moveQuestionUp(index);
+  }
 
   Future<void> didTapAskInAllFiles(int index) => _interviewUseCases.askInAllFiles(index);
 
@@ -204,14 +211,6 @@ class MetadataViewModel extends StepViewModel {
   }
 
   Future<void> didAddInterviewee(String name) => _interviewUseCases.addInterviewee(name);
-
-  Future<void> didEditInfo(InterviewInfo Function(InterviewInfo info) edit) =>
-      _interviewUseCases.updateInfo(edit(interview!.info));
-
-  void didTapMore() {
-    _isMoreOpen = !_isMoreOpen;
-    notifyListeners();
-  }
 
   Future<void> didTapStart() async {
     if (!canStart) return;

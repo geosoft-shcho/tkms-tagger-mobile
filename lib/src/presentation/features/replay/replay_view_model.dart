@@ -94,8 +94,6 @@ class ReplayViewModel extends StepViewModel {
 
   int get byteCount => _transferUseCases.uploadsOf(interview!).fold(0, (sum, u) => sum + u.size);
 
-  String get manifest => _transferUseCases.encodeManifest(interview!);
-
   String get sendLabel => switch (interview!.status) {
         InterviewStatus.queued => '전송 상태 보기',
         _ when isBlocked => '전송 예약하기',
@@ -144,9 +142,9 @@ class ReplayViewModel extends StepViewModel {
   Future<void> didEditTranscript(String annotationId, String text) =>
       _interviewUseCases.editTranscript(annotationId, text);
 
-  void didTapRecordFile(String fileId) {
+  void didTapQuestion(String fileId, String question) {
     _interviewUseCases.selectFile(fileId);
-    coordinator.go(AppStep.studio);
+    coordinator.goToQuestion(question);
   }
 
   void didTapGoToStudio() => coordinator.go(AppStep.studio);

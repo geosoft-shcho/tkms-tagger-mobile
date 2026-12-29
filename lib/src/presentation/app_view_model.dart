@@ -15,7 +15,7 @@ import '../domain/use_cases/session_use_cases.dart';
 import '../domain/use_cases/transfer_use_cases.dart';
 import 'navigation/app_coordinator.dart';
 
-/// 모든 화면이 함께 쓰는 상태: 로그인, 통신 상황, 알림, 하단 메뉴
+/// 모든 화면이 함께 쓰는 상태: 로그인, 통신 상황, 알림, 단계 이동
 class AppViewModel extends ChangeNotifier {
   static const Duration MESSAGE_DURATION = Duration(milliseconds: 3500);
   static const Duration UNDO_DURATION = Duration(seconds: 6);
@@ -63,7 +63,7 @@ class AppViewModel extends ChangeNotifier {
 
   int get answerCount => _interviewUseCases.openInterview?.annotations.length ?? 0;
 
-  bool get hasOpenInterview => _interviewUseCases.openInterview != null;
+  String get openInterviewTitle => _interviewUseCases.openInterview?.info.title ?? '';
 
   String? get message => _message;
 

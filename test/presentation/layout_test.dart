@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/fullscreen_side_panel.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/step_tabs.dart';
 import 'package:tkms_tagger/src/presentation/features/splash/splash_view.dart';
 import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
 
@@ -42,6 +43,7 @@ void main() {
       for (final panel in ['구간 조절', '부위 표시']) {
         await app.tapNamed(panel);
         expect(app.tester.takeException(), isNull, reason: panel);
+        await app.tapNamed(panel);
       }
       await app.record();
       expect(app.tester.takeException(), isNull, reason: '녹화 후');
@@ -64,7 +66,7 @@ void main() {
         await app.settle();
         expect(app.tester.takeException(), isNull, reason: step.label);
         expect(find.byType(ExitFullscreenAction).hitTestable(), findsOneWidget, reason: step.label);
-        expect(find.text('파일 선택').hitTestable(), findsNothing, reason: '하단 메뉴를 숨긴다');
+        expect(find.byType(StepTabs).hitTestable(), findsNothing, reason: '단계 탭을 숨긴다');
       }
     });
   }

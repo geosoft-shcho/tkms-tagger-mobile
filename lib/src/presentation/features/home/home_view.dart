@@ -15,6 +15,7 @@ import '../../core/widgets/surface_card.dart';
 import '../../navigation/app_coordinator.dart';
 import '../add_files/add_files_flow.dart';
 import '../add_files/add_files_view_model.dart';
+import '../interview_edit/interview_edit_flow.dart';
 import 'home_dialogs.dart';
 import 'home_view_model.dart';
 import 'interview_card.dart';
@@ -45,24 +46,10 @@ class HomeView extends StatelessWidget {
     );
   }
 
-  Widget _buildFooter(BuildContext context, HomeViewModel viewModel) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSizes.GAP_S,
-        children: [
-          if (viewModel.openInterviewTitle != null)
-            Text(
-              '열어 둔 인터뷰: ${viewModel.openInterviewTitle}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.typography.caption,
-            ),
-          PrimaryButton(
-            icon: FluentIcons.add,
-            label: '파일 추가',
-            onPressed: viewModel.isLoading ? null : () => startAddFiles(context),
-          ),
-        ],
+  Widget _buildFooter(BuildContext context, HomeViewModel viewModel) => PrimaryButton(
+        icon: FluentIcons.add,
+        label: '파일 추가',
+        onPressed: viewModel.isLoading ? null : () => startAddFiles(context),
       );
 
   Widget _buildSelectionFooter(BuildContext context, HomeViewModel viewModel) => Row(
@@ -82,6 +69,14 @@ class HomeView extends StatelessWidget {
         key: const PageStorageKey('home'),
         padding: const EdgeInsets.all(AppSizes.SCREEN_PADDING),
         children: [
+          if (viewModel.openInterview case final interview? when !viewModel.isSelecting) ...[
+            MenuButton(
+              icon: FluentIcons.forward,
+              label: '이어서 하기: ${interview.info.title}',
+              onPressed: () => _handleOpen(context, viewModel, interview),
+            ),
+            const SizedBox(height: AppSizes.GAP_M),
+          ],
           Row(
             spacing: AppSizes.GAP_S,
             children: [
@@ -268,6 +263,7 @@ class HomeView extends StatelessWidget {
     switch (choice) {
       case CardMenuChoice.editInfo:
         viewModel.didTapEditInfo(interview);
+        await showInterviewInfo(context);
       case CardMenuChoice.replaceFile:
         final addFilesViewModel = context.read<AddFilesViewModel>();
         final files = await pickDeviceFiles(context);

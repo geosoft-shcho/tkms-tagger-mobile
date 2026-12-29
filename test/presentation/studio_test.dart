@@ -32,7 +32,7 @@ void main() {
     expect(answer.syncEvents, isNotEmpty);
     expect(find.text('답변을 저장했습니다.'), findsOneWidget);
     expect(app.transfer.uploads.where((u) => u.annotationId == answer.id || u.key.contains('TAG_01')), isNotEmpty);
-    await app.tap(find.textContaining('다음 질문').hitTestable().last);
+    await app.tap(find.textContaining('다음 파일 질문').hitTestable().last);
     expect(app.interviewUseCases.currentFile!.name, '탱크용접_시공도면.pdf');
   });
 
@@ -55,7 +55,9 @@ void main() {
   appTest('뒤 카메라로 열고, 녹화 전에만 앞 카메라로 바꿀 수 있다', (app) async {
     await openStudio(app);
     expect(FakeRecorder.lastFacing, CameraFacing.back);
-    await app.tapNamed('앞 카메라로 녹화');
+    await app.tapNamed('녹화 방식');
+    await app.tapText('앞 카메라');
+    await app.tapText('완료');
     expect(FakeRecorder.lastFacing, CameraFacing.front);
     expect(studioOf(app).facing, CameraFacing.front);
     await app.tapText('녹화 시작');
@@ -105,37 +107,40 @@ void main() {
 
   appTest('음성만 녹음하면 카메라를 고르지 않는다', (app) async {
     await openStudio(app);
-    await app.tapNamed('음성만 녹음');
-    expect(app.named('앞 카메라로 녹화'), findsNothing);
-    expect(app.named('뒤 카메라로 녹화'), findsNothing);
+    await app.tapNamed('녹화 방식');
+    expect(find.text('앞 카메라'), findsOneWidget);
+    await app.tapText('음성만');
+    expect(find.text('앞 카메라'), findsNothing);
+    expect(find.text('뒤 카메라'), findsNothing);
+    await app.tapText('완료');
   });
 
   appTest('추가 녹화는 다음 답변자로 바꾸고 질문, 구간, 부위, 녹화 방식을 그대로 쓴다', (app) async {
     await openStudio(app, interviewees: ['정명장', '박명장']);
-    await app.tapNamed('음성만 녹음');
+    await app.tapNamed('녹화 방식');
+    await app.tapText('음성만');
+    await app.tapText('완료');
     await app.tapNamed('부위 표시');
     studioOf(app).didDrawRoi(const Roi(shape: RoiShape.rect, points: [RoiPoint(0.1, 0.1), RoiPoint(0.4, 0.4)]));
     await app.settle();
+    await app.tapText('표시 완료');
     await app.record();
     expect(find.text('정명장님 답변을 저장했습니다.'), findsOneWidget);
     await app.tapText('박명장 추가 녹화');
     await app.settle(const Duration(seconds: 1));
-    if (find.text('녹화 시작').hitTestable().evaluate().isNotEmpty) await app.tapText('녹화 시작');
-    await app.settle(const Duration(seconds: 1));
-    await app.tapText('녹화 끝내기');
+    await app.record();
     final [first, second] = app.interviewUseCases.openInterview!.annotations;
     expect((first.interviewee, second.interviewee), ('정명장', '박명장'));
     expect(second.id, isNot(first.id));
     expect((second.question, second.startMs, second.endMs), (first.question, first.startMs, first.endMs));
     expect(second.rois.single.points, first.rois.single.points);
     expect(second.mode, RecordMode.audio);
-    expect(find.text('다른 답변자'), findsOneWidget);
   });
 
   appTest('같은 사람이 다시 녹화하면 답변 수가 늘지 않는다', (app) async {
     await openStudio(app);
     await app.record();
-    await app.tapNamed('다시 녹화');
+    await app.tapText('다시 녹화');
     if (find.text('녹화 시작').hitTestable().evaluate().isNotEmpty) await app.tapText('녹화 시작');
     await app.settle(const Duration(seconds: 1));
     await app.tapText('녹화 끝내기');
@@ -215,7 +220,7 @@ void main() {
     expect(studioOf(app).rois, isEmpty, reason: '세로 영상의 옆 여백');
     await drag(center);
     expect(studioOf(app).rois, hasLength(1));
-    await app.tapNamed('되돌리기');
+    await app.tapText('되돌리기');
     expect(studioOf(app).rois, isEmpty);
   });
 
@@ -276,5 +281,36 @@ void main() {
     app.coordinator.go(AppStep.studio);
     await app.settle();
     expect(studioOf(app).pageCount, 5);
+  });
+
+  appTest('질문 카드를 밀거나 질문 목록에서 골라 다른 질문으로 간다', (app) async {
+    await openStudio(app);
+    final files = app.interviewUseCases.openInterview!.files;
+    await app.tester.drag(find.text(studioOf(app).question), const Offset(-150, 0));
+    await app.settle();
+    expect(app.interviewUseCases.currentFile!.id, files[1].id);
+    await app.tapNamed('질문 목록');
+    await app.tapText(files[2].askedQuestions.first.text);
+    expect(app.interviewUseCases.currentFile!.id, files[2].id);
+  });
+
+  appTest('도구를 열면 강조 버튼이 완료로 바뀌고, 누르면 녹화 시작으로 돌아온다', (app) async {
+    await openStudio(app);
+    await app.tapNamed('구간 조절');
+    expect(find.text('녹화 시작'), findsNothing);
+    await app.tapText('구간 조절 완료');
+    expect(studioOf(app).panel, isNull);
+    expect(find.text('녹화 시작'), findsOneWidget);
+  });
+
+  appTest('인터뷰 메뉴에서 보던 파일을 빼면 남은 파일로 옮긴다', (app) async {
+    await openStudio(app);
+    final files = app.interviewUseCases.openInterview!.files;
+    await app.tapNamed('인터뷰 메뉴');
+    await app.tapText('파일 편집');
+    await app.tapNamed('${files.first.name} 빼기');
+    await app.tapNamed('닫기');
+    expect(app.interviewUseCases.currentFile!.id, files[1].id);
+    expect(studioOf(app).question, files[1].askedQuestions.first.text);
   });
 }

@@ -10,7 +10,7 @@ import 'package:tkms_tagger/src/domain/use_cases/transfer_use_cases.dart';
 import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
 import 'package:tkms_tagger/src/presentation/core/themes/app_theme.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_header.dart';
-import 'package:tkms_tagger/src/presentation/core/widgets/bottom_nav.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/step_tabs.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
 import 'package:tkms_tagger/src/presentation/features/home/interview_card.dart';
 import 'package:tkms_tagger/src/presentation/navigation/app_coordinator.dart';
@@ -72,33 +72,73 @@ void main() {
     expect(locator<TransferUseCases>().pendingCount, 0);
   });
 
-  appTest('하단 메뉴는 갈 수 없는 이유를 알려준다', (app) async {
+  appTest('단계 탭은 갈 수 없는 이유를 알려준다', (app) async {
     await app.start();
-    await app.tap(find.descendant(of: find.byType(BottomNav), matching: find.text('질문·녹화')));
-    expect(find.text('파일을 먼저 고르세요'), findsOneWidget);
+    expect(find.byType(StepTabs).hitTestable(), findsNothing);
     await app.open(AppStep.metadata);
     await app.interviewUseCases.toggleInterviewee('정명장');
-    await app.tap(find.descendant(of: find.byType(BottomNav), matching: find.text('질문·녹화')));
+    await app.tap(find.descendant(of: find.byType(StepTabs), matching: find.text('녹화')));
     expect(find.text('답변자를 먼저 고르세요'), findsWidgets);
     expect(app.coordinator.currentStep.value, AppStep.metadata);
   });
 
-  appTest('4개 화면이 같은 상단을 쓰고, 녹화 중에는 계정 아이콘과 하단 메뉴를 숨긴다', (app) async {
+  appTest('목록은 로고와 계정을, 인터뷰 화면은 제목과 단계 탭을 보여주고, 녹화 중에는 시간만 남긴다', (app) async {
     await app.start();
+    final home = find.byType(AppHeader).hitTestable();
+    expect(find.descendant(of: home, matching: find.text('인터뷰')), findsOneWidget);
+    expect(find.descendant(of: home, matching: find.byType(Image)), findsOneWidget);
+    expect(app.named('계정: 이엔지니어').hitTestable(), findsOneWidget);
     await app.open(AppStep.studio);
-    for (final step in AppStep.values) {
+    final title = app.interviewUseCases.openInterview!.info.title;
+    for (final step in StepTabs.STEPS) {
       app.coordinator.go(step);
       await app.settle();
-      final header = find.byType(AppHeader).hitTestable();
-      expect(find.descendant(of: header, matching: find.text(step.label)), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.byType(Image)), findsOneWidget);
-      expect(app.named('계정: 이엔지니어').hitTestable(), findsOneWidget);
+      final header = find.byType(InterviewHeader).hitTestable();
+      expect(find.descendant(of: header, matching: find.text(title)), findsOneWidget, reason: step.label);
+      expect(app.tester.widget<StepTabs>(find.byType(StepTabs).hitTestable()).current, step);
     }
     await app.open(AppStep.studio);
     await app.tapText('녹화 시작');
-    expect(app.named('계정: 이엔지니어').hitTestable(), findsNothing);
-    expect(find.byType(BottomNav).hitTestable(), findsNothing);
+    expect(find.textContaining('녹화 중 0').hitTestable(), findsOneWidget);
+    expect(app.named('목록으로').hitTestable(), findsNothing);
+    expect(app.named('인터뷰 메뉴').hitTestable(), findsNothing);
+    expect(find.byType(StepTabs).hitTestable(), findsNothing);
     await app.tapText('녹화 끝내기');
+    expect(find.byType(StepTabs).hitTestable(), findsOneWidget);
+  });
+
+  appTest('목록으로 나갔다가 이어서 하기로 열어 둔 인터뷰에 돌아간다', (app) async {
+    await app.start();
+    expect(find.textContaining('이어서 하기'), findsNothing);
+    await app.open(AppStep.studio);
+    final interview = app.interviewUseCases.openInterview!;
+    await app.selectFile(interview.files.last.id);
+    await app.tapNamed('목록으로');
+    expect(app.coordinator.currentStep.value, AppStep.home);
+    await app.tapNamed('여러 개 선택');
+    expect(find.textContaining('이어서 하기'), findsNothing);
+    await app.tapNamed('선택 취소');
+    await app.tester.drag(find.byType(ListView).hitTestable().first, const Offset(0, 300));
+    await app.settle();
+    await app.tapText('이어서 하기: ${interview.info.title}');
+    expect(app.coordinator.currentStep.value, isNot(AppStep.home));
+    expect(app.interviewUseCases.openInterview!.id, interview.id);
+    expect(app.interviewUseCases.currentFile!.id, interview.files.last.id);
+  });
+
+  appTest('인터뷰 메뉴에서 계정을 열고, 답변이 있는 확인·전송에서는 전송 데이터를 본다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    await app.tapNamed('인터뷰 메뉴');
+    expect(find.text('전송 데이터 보기'), findsNothing);
+    await app.tapText('계정: 이엔지니어');
+    expect(find.text('로그아웃'), findsOneWidget);
+    await app.tapNamed('닫기');
+    await app.record();
+    await app.open(AppStep.replay);
+    await app.tapNamed('인터뷰 메뉴');
+    await app.tapText('전송 데이터 보기');
+    expect(find.text('전송 데이터'), findsOneWidget);
   });
 
   appTest('아이콘 버튼은 이름이 있고 48dp보다 작지 않다', (app) async {

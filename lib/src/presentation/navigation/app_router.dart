@@ -9,6 +9,7 @@ import '../features/auth/login_view.dart';
 import '../features/auth/login_view_model.dart';
 import '../features/home/home_view.dart';
 import '../features/home/home_view_model.dart';
+import '../features/interview_edit/interview_edit_view_model.dart';
 import '../features/metadata/metadata_view.dart';
 import '../features/metadata/metadata_view_model.dart';
 import '../features/replay/replay_view.dart';
@@ -44,8 +45,13 @@ GoRouter createAppRouter() {
       ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, shell) => NoTransitionPage(
-          child: ChangeNotifierProvider(
-            create: (_) => AddFilesViewModel(locator(), locator(), locator(), locator(), locator()),
+          child: MultiProvider(
+            providers: [
+              ChangeNotifierProvider(
+                create: (_) => AddFilesViewModel(locator(), locator(), locator(), locator(), locator()),
+              ),
+              ChangeNotifierProvider(create: (_) => InterviewEditViewModel(locator(), locator())),
+            ],
             child: shell,
           ),
         ),

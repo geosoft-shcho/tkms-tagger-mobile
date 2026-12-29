@@ -46,7 +46,7 @@ class HomeViewModel extends StepViewModel {
 
   bool get hasNoFiles => _interviewUseCases.interviews.isEmpty;
 
-  String? get openInterviewTitle => _interviewUseCases.openInterview?.info.title;
+  Interview? get openInterview => _interviewUseCases.openInterview;
 
   int get pickedFileCount =>
       _pickedIds.fold(0, (sum, id) => sum + (_interviewUseCases.findInterview(id)?.files.length ?? 0));

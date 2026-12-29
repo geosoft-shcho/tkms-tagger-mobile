@@ -16,11 +16,13 @@ import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/media_frame.dart';
 import '../../core/widgets/orientation_guard.dart';
 import '../../core/widgets/player_controls.dart';
+import '../../core/widgets/progress_line.dart';
 import '../../core/widgets/screen_frame.dart';
 import '../../core/widgets/status_badge.dart';
-import '../../core/widgets/tool_group.dart';
+import '../../core/widgets/surface_card.dart';
 import '../../core/widgets/waveform_view.dart';
 import '../../navigation/app_coordinator.dart';
+import '../interview_edit/interview_edit_flow.dart';
 import 'replay_dialogs.dart';
 import 'replay_view_model.dart';
 
@@ -40,15 +42,7 @@ class ReplayView extends StatelessWidget {
       fullscreenBuilder: (context, onExit) => _buildFullscreen(context, viewModel, onExit),
       builder: (context, onEnterFullscreen) => ScreenFrame(
         step: AppStep.replay,
-        actions: [
-          if (interview.annotations.isNotEmpty)
-            IconAction(
-              icon: FluentIcons.code,
-              name: '전송 데이터 보기',
-              onPressed: () =>
-                  showAppDialog<void>(context, (_) => ManifestDialog(manifest: viewModel.manifest)),
-            ),
-        ],
+        onTapMenu: () => showInterviewMenu(context),
         body: interview.annotations.isEmpty
             ? _buildEmpty(context, viewModel)
             : _buildAnswers(context, viewModel, interview, onEnterFullscreen),
@@ -83,45 +77,65 @@ class ReplayView extends StatelessWidget {
           children: [
             for (final (index, file) in interview.files.indexed) ...[
               if (interview.hasMultipleFiles) _buildFileTitle(context, index, file),
-              if (file.annotations.isEmpty)
-                MenuButton(
-                  icon: AppIcons.RECORD,
-                  label: '이 파일 녹화하러 가기',
-                  onPressed: () => viewModel.didTapRecordFile(file.id),
-                )
-              else
-                AccordionList(
-                  openId: viewModel.opened?.id,
-                  onToggle: viewModel.didTapAnswer,
-                  items: [
-                    for (final (order, annotation) in file.annotations.indexed)
-                      AccordionItem(
-                        id: annotation.id,
-                        title: '${order + 1}. ${annotation.question}',
-                        summary: _summaryOf(interview, file, annotation),
-                        builder: (context) => _AnswerDetail(
-                          viewModel: viewModel,
-                          file: file,
-                          annotation: annotation,
-                          onEnterFullscreen: onEnterFullscreen,
-                        ),
-                      ),
-                  ],
-                ),
+              for (final question in file.askedQuestions)
+                if (file.isAnswered(question.text))
+                  _buildAccordion(viewModel, interview, file, onEnterFullscreen, (a) => a.question == question.text)
+                else
+                  SurfaceCard(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSizes.GAP_M),
+                    child: RowButton(
+                      title: question.text,
+                      detail: '아직 답변이 없습니다 · 녹화하기',
+                      detailColor: context.palette.warning,
+                      icon: AppIcons.RECORD,
+                      onPressed: () => viewModel.didTapQuestion(file.id, question.text),
+                    ),
+                  ),
+              // 답변한 뒤 준비 화면에서 질문을 고치거나 지웠어도 답변은 보여준다.
+              _buildAccordion(
+                viewModel,
+                interview,
+                file,
+                onEnterFullscreen,
+                (a) => !file.askedQuestions.any((q) => q.text == a.question),
+              ),
             ],
           ],
         ),
       );
 
-  Widget _buildFileTitle(BuildContext context, int index, SourceFile file) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${index + 1}. ${file.type.label} · 답변 ${file.annotations.length}건',
-            style: context.typography.bodyStrong,
-          ),
-          Text(file.name, style: context.typography.caption),
+  Widget _buildAccordion(
+    ReplayViewModel viewModel,
+    Interview interview,
+    SourceFile file,
+    VoidCallback onEnterFullscreen,
+    bool Function(Annotation annotation) isShown,
+  ) =>
+      AccordionList(
+        openId: viewModel.opened?.id,
+        onToggle: viewModel.didTapAnswer,
+        items: [
+          for (final annotation in file.annotations.where(isShown))
+            AccordionItem(
+              id: annotation.id,
+              title: annotation.question,
+              summary: _summaryOf(interview, file, annotation),
+              builder: (context) => _AnswerDetail(
+                viewModel: viewModel,
+                file: file,
+                annotation: annotation,
+                onEnterFullscreen: onEnterFullscreen,
+              ),
+            ),
         ],
+      );
+
+  Widget _buildFileTitle(BuildContext context, int index, SourceFile file) => Text.rich(
+        TextSpan(
+          text: '${index + 1}. ${file.type.label} ',
+          style: context.typography.bodyStrong,
+          children: [TextSpan(text: file.name, style: context.typography.caption)],
+        ),
       );
 
   /// `박명장 · 영상 답변 00:17 · 원본 00:15~00:32`
@@ -136,22 +150,32 @@ class ReplayView extends StatelessWidget {
       ].join(' · ');
 
   Widget _buildFooter(BuildContext context, ReplayViewModel viewModel, Interview interview) {
-    final notice = viewModel.savedNotice;
+    final notice = viewModel.savedNotice, remainingCount = interview.remainingQuestionCount;
+    final durationMs = interview.annotations.fold(0, (sum, a) => sum + a.durationMs);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSizes.GAP_S,
       children: [
-        if (notice.isNotEmpty || interview.status.isSending)
-          Wrap(
-            spacing: AppSizes.GAP_S,
-            runSpacing: AppSizes.GAP_XS,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              StatusBadge.interview(interview.status),
-              if (notice.isNotEmpty) Text(notice, style: context.typography.caption),
-            ],
-          ),
+        Wrap(
+          spacing: AppSizes.GAP_S,
+          runSpacing: AppSizes.GAP_XS,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (interview.status.isSending) StatusBadge.interview(interview.status),
+            Text.rich(
+              TextSpan(
+                text: '답변 ${interview.annotations.length}건 · ${formatTime(durationMs)}',
+                style: context.typography.caption,
+                children: [
+                  if (remainingCount > 0)
+                    TextSpan(text: ' · 남은 질문 $remainingCount개', style: TextStyle(color: context.palette.warning)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (notice.isNotEmpty) Text(notice, style: context.typography.caption),
         PrimaryButton(label: viewModel.sendLabel, onPressed: () => _handleSend(context, viewModel, interview)),
       ],
     );
@@ -269,22 +293,10 @@ class _AnswerDetail extends StatelessWidget {
           _buildMedia(context),
           _PlaybackBar(viewModel: viewModel, annotation: annotation),
           _buildTranscript(context),
-          ToolSubgroup(
-            title: '답변 조작',
-            semanticsLabel: '답변 조작: ${annotation.question}',
+          ToolRow(
             children: [
-              IconAction(
-                icon: FluentIcons.refresh,
-                name: '이 답변 다시 녹화',
-                label: '다시 녹화',
-                onPressed: () => viewModel.didTapRedo(annotation.id),
-              ),
-              IconAction(
-                icon: FluentIcons.delete,
-                name: '답변 삭제',
-                label: '삭제',
-                onPressed: () => viewModel.didTapDelete(annotation.id),
-              ),
+              ChoiceButton(label: '다시 녹화', onPressed: () => viewModel.didTapRedo(annotation.id)),
+              ChoiceButton(label: '삭제', onPressed: () => viewModel.didTapDelete(annotation.id)),
             ],
           ),
         ],
@@ -395,26 +407,13 @@ class _PlaybackBar extends StatelessWidget {
   Widget build(BuildContext context) => PlayerBuilder(
         slot: viewModel.answerSlot,
         builder: (context, player) {
-          final isPlaying = player?.isPlaying ?? false;
-          return Row(
-            spacing: AppSizes.GAP_M,
-            children: [
-              SizedBox(
-                width: 64,
-                child: IconAction(
-                  icon: isPlaying ? FluentIcons.pause : FluentIcons.play,
-                  name: isPlaying ? '정지' : '원본과 답변 함께 재생',
-                  isFilled: true,
-                  onPressed: player == null ? null : viewModel.didTapPlay,
-                ),
-              ),
-              Expanded(
-                child: PlayerProgress(
-                  positionMs: player?.positionMs ?? 0,
-                  durationMs: player?.durationMs ?? annotation.durationMs,
-                ),
-              ),
-            ],
+          final positionMs = player?.positionMs ?? 0, durationMs = player?.durationMs ?? annotation.durationMs;
+          return PlaybackRow(
+            player: player,
+            durationMs: annotation.durationMs,
+            playName: '원본과 답변 함께 재생',
+            onTapPlay: viewModel.didTapPlay,
+            bar: ProgressLine(durationMs == 0 ? 0 : positionMs / durationMs),
           );
         },
       );
