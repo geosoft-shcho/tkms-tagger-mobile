@@ -2,7 +2,10 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tkms_tagger/src/domain/entities/annotation.dart';
 import 'package:tkms_tagger/src/domain/entities/roi.dart';
+import 'package:tkms_tagger/src/domain/entities/time_range.dart';
 import 'package:tkms_tagger/src/presentation/core/media/answer_recorder.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/file_switcher.dart';
+import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/media_frame.dart';
 import 'package:tkms_tagger/src/presentation/features/studio/studio_view.dart';
 import 'package:tkms_tagger/src/presentation/features/studio/studio_view_model.dart';
@@ -298,9 +301,70 @@ void main() {
     await app.tester.drag(find.text(studioOf(app).question), const Offset(-150, 0));
     await app.settle();
     expect(app.interviewUseCases.currentFile!.id, files[1].id);
-    await app.tapNamed('질문 목록');
+    await app.tapText(studioOf(app).question);
     await app.tapText(files[2].askedQuestions.first.text);
     expect(app.interviewUseCases.currentFile!.id, files[2].id);
+  });
+
+  appTest('전환 줄로 파일을 넘기고 목록에서 고른다. 부위 표시 중에는 막고 녹화 중에는 숨긴다', (app) async {
+    await openStudio(app);
+    final files = app.interviewUseCases.openInterview!.files;
+    String currentId() => app.interviewUseCases.currentFile!.id;
+    final switcher = find.byType(FileSwitcher).hitTestable();
+    IconAction action(String name) => app.tester.widget(app.named(name).hitTestable());
+    expect(action('이전 파일').onPressed, isNull);
+    await app.tap(app.named('다음 파일').hitTestable());
+    expect(currentId(), files[1].id);
+    await app.tap(find.text('파일 2 / 3').hitTestable());
+    await app.tap(find.textContaining(files[0].name).hitTestable().last);
+    expect(currentId(), files[0].id);
+    await app.tapNamed('부위 표시');
+    expect(action('다음 파일').onPressed, isNull);
+    await app.tester.drag(switcher, const Offset(-150, 0));
+    await app.settle();
+    expect(currentId(), files[0].id);
+    await app.tapText('표시 완료');
+    await app.tapText('녹화 시작');
+    await app.settle(const Duration(seconds: 1));
+    expect(switcher, findsNothing);
+    await app.tapText('녹화 끝내기');
+    expect(find.text('동영상 · 답변 완료').hitTestable(), findsOneWidget);
+    await app.tap(app.named('다음 파일').hitTestable());
+    expect(currentId(), files[1].id);
+  });
+
+  appTest('전환 줄은 원본 위에 있고, 가로로 든 폰에서는 질문 위로 간다', (app) async {
+    await app.start();
+    await app.open(AppStep.studio);
+    Rect rectOf(Type type) => app.tester.getRect(find.byType(type).hitTestable().first);
+    expect(rectOf(FileSwitcher).bottom, lessThanOrEqualTo(rectOf(MediaFrame).top));
+    app.resize(const Size(800, 360));
+    await app.settle();
+    expect(rectOf(FileSwitcher).left, greaterThan(rectOf(MediaFrame).right));
+  });
+
+  appTest('파일을 넘겼다가 돌아와도 부위와 구간이 남고, 저장한 뒤에는 남지 않는다', (app) async {
+    await openStudio(app);
+    final studio = studioOf(app)..didDrawRoi(const Roi(shape: RoiShape.point, points: [RoiPoint(0.5, 0.5)]));
+    studio.didChangeRange(TimeRange.of(16000, 20000, studio.slot.player!.durationMs));
+    studio.didStepFile(1);
+    await app.settle();
+    expect(studio.rois, isEmpty);
+    studio
+      ..didLoadPageCount(5)
+      ..didTapPage(1)
+      ..didDrawRoi(const Roi(shape: RoiShape.point, points: [RoiPoint(0.2, 0.2)]));
+    final page = studio.page;
+    studio.didStepFile(-1);
+    await app.settle();
+    expect((studio.rois.length, studio.range!.startMs, studio.range!.endMs), (1, 16000, 20000));
+    await app.record();
+    studio.didStepFile(1);
+    await app.settle();
+    expect((studio.rois.length, studio.page), (1, page), reason: '부위를 표시한 쪽으로 돌아간다');
+    studio.didStepFile(-1);
+    await app.settle();
+    expect((studio.rois.length, studio.range!.startMs), (0, 15000), reason: '저장한 답변의 값은 비운다');
   });
 
   appTest('도구를 열면 강조 버튼이 완료로 바뀌고, 누르면 녹화 시작으로 돌아온다', (app) async {

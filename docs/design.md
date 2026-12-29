@@ -31,7 +31,7 @@ lib/src/
 | `ScreenFooter` | 화면 아래의 안내, 보조 버튼, 강조 버튼. 가로로 든 폰에서는 한 줄에 둔다 |
 | `OrientationGuard` | 녹화 중 방향 고정과 동영상 가로 전체 화면. 그 밖에는 모든 방향을 허용한다 |
 | `AccordionList` | 하나만 펼쳐지는 답변 목록 |
-| `FileSwitcher`, `SwipeArea` | 준비 화면의 파일 전환 줄, 그리고 미리보기·원본·질문 카드를 밀어 넘기기 |
+| `FileSwitcher`, `SwipeArea` | 준비와 녹화 화면의 파일 전환 줄, 그리고 미리보기·원본·질문 카드를 밀어 넘기기 |
 | `PlaybackRow`, `PageActions` | 재생 버튼·막대·시간 한 줄, 문서의 쪽 넘기기 한 줄 |
 | `PickerButton`, `RowButton`, `LinkButton` | 지금 값을 보여주고 시트나 도구를 여는 버튼, 제목과 설명이 있는 목록 한 줄, 카드 제목 옆 글자 버튼 |
 | `interview_edit/` | 준비·녹화·확인·전송 어디서나 여는 인터뷰 메뉴, 정보, 파일 편집 시트 |

@@ -12,6 +12,7 @@ import '../../core/widgets/add_question_dialog.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/fullscreen_side_panel.dart';
+import '../../core/widgets/file_switcher.dart';
 import '../../core/widgets/icon_action.dart';
 import '../../core/widgets/media_frame.dart';
 import '../../core/widgets/orientation_guard.dart';
@@ -31,7 +32,8 @@ class StudioView extends StatelessWidget {
   static const double _TOOLS_HEIGHT = 140;
 
   /// 질문 카드와 답변자·녹화 방식 줄의 높이
-  static const double _QUESTION_HEIGHT = 225;
+  static const double _QUESTION_HEIGHT = 190;
+  static const double _SWITCHER_HEIGHT = 56;
   static const double _MIN_PORTRAIT_HEIGHT = 200;
 
   const StudioView({super.key});
@@ -60,10 +62,17 @@ class StudioView extends StatelessWidget {
   Widget _buildBody(BuildContext context, StudioViewModel viewModel, VoidCallback onEnterFullscreen) => LayoutBuilder(
         builder: (context, constraints) {
           final isWide = context.isPhoneLandscape || constraints.maxWidth >= AppSizes.EXPANDED_WIDTH;
+          // 가로로 든 폰은 높이가 낮아 전환 줄을 원본 위 대신 질문 위에 둔다.
+          final switcher = viewModel.fileCount > 1 && !viewModel.isRecording ? _buildSwitcher(context, viewModel) : null;
+          final isSwitcherOverSource = switcher != null && !context.isPhoneLandscape;
+          final usedHeight = _TOOLS_HEIGHT +
+              (isWide ? 0 : _QUESTION_HEIGHT) +
+              (isSwitcherOverSource ? _SWITCHER_HEIGHT : 0);
           final source = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSizes.GAP_S,
             children: [
+              if (isSwitcherOverSource) switcher,
               SwipeArea(
                 isEnabled:
                     viewModel.fileCount > 1 && !viewModel.isRecording && !viewModel.isDrawing && !viewModel.isZoomed,
@@ -72,9 +81,8 @@ class StudioView extends StatelessWidget {
                   context,
                   viewModel,
                   onEnterFullscreen: onEnterFullscreen,
-                  portraitMaxHeight:
-                      (constraints.maxHeight - (isWide ? _TOOLS_HEIGHT : _TOOLS_HEIGHT + _QUESTION_HEIGHT))
-                          .clamp(_MIN_PORTRAIT_HEIGHT, isWide ? double.infinity : MediaFrame.PORTRAIT_MAX_HEIGHT),
+                  portraitMaxHeight: (constraints.maxHeight - usedHeight)
+                      .clamp(_MIN_PORTRAIT_HEIGHT, isWide ? double.infinity : MediaFrame.PORTRAIT_MAX_HEIGHT),
                 ),
               ),
               FileTools(viewModel),
@@ -92,8 +100,18 @@ class StudioView extends StatelessWidget {
                 ),
             ],
           );
-          final question = _QuestionPanel(viewModel);
-          const padding = EdgeInsets.symmetric(horizontal: AppSizes.SCREEN_PADDING, vertical: AppSizes.GAP_M);
+          final question = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSizes.GAP_S,
+            children: [
+              if (switcher != null && !isSwitcherOverSource) switcher,
+              _QuestionPanel(viewModel),
+            ],
+          );
+          final padding = EdgeInsets.symmetric(
+            horizontal: AppSizes.SCREEN_PADDING,
+            vertical: isWide ? AppSizes.GAP_M : AppSizes.GAP_S,
+          );
           if (!isWide) {
             return SingleChildScrollView(
               padding: padding,
@@ -114,6 +132,20 @@ class StudioView extends StatelessWidget {
           );
         },
       );
+
+  Widget _buildSwitcher(BuildContext context, StudioViewModel viewModel) {
+    final file = viewModel.file;
+    final remainingCount = file.remainingQuestionCount;
+    return FileSwitcher(
+      index: viewModel.fileIndex,
+      count: viewModel.fileCount,
+      summary: '${file.type.label} · ${remainingCount > 0 ? '남은 질문 $remainingCount개' : '답변 완료'}',
+      isEnabled: !viewModel.isDrawing,
+      isCompact: true,
+      onStep: viewModel.didStepFile,
+      onOpenList: () => showFileList(context, onSelectFile: viewModel.didSelectFile),
+    );
+  }
 
   Widget _buildFrame(BuildContext context, StudioViewModel viewModel, {VoidCallback? onEnterFullscreen, double? portraitMaxHeight}) {
     final isExpanded = onEnterFullscreen == null;
@@ -150,10 +182,13 @@ class StudioView extends StatelessWidget {
       );
 }
 
-/// `파일 2/3 · 질문 1 / 2`
+String _questionPositionOf(StudioViewModel viewModel) =>
+    '질문 ${viewModel.questionIndex + 1}/${viewModel.questions.length}';
+
+/// `파일 2/3 · 질문 1/2`. 전환 줄이 없는 곳에 쓴다.
 String _positionTextOf(StudioViewModel viewModel) {
   final filePosition = viewModel.fileCount > 1 ? '파일 ${viewModel.fileIndex + 1}/${viewModel.fileCount} · ' : '';
-  return '$filePosition질문 ${viewModel.questionIndex + 1}/${viewModel.questions.length}';
+  return '$filePosition${_questionPositionOf(viewModel)}';
 }
 
 /// 녹화 중 맨 위 줄: `녹화 중 00:12 · 박명장`
@@ -244,7 +279,7 @@ class _QuestionPanel extends StatelessWidget {
         spacing: AppSizes.GAP_S,
         children: [
           ToolPanel(viewModel),
-          Text(_positionTextOf(viewModel), style: context.typography.caption),
+          if (viewModel.fileCount == 1) Text(_questionPositionOf(viewModel), style: context.typography.caption),
           Text(viewModel.question, style: context.typography.bodyStrong),
         ],
       );
@@ -287,23 +322,41 @@ class _QuestionPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildQuestion(BuildContext context) => SurfaceCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSizes.GAP_S,
-          children: [
-            if (viewModel.isRecording)
-              Text(_positionTextOf(viewModel), style: context.typography.caption)
-            else
-              PickerButton(
-                name: '질문 목록',
-                label: '${_positionTextOf(viewModel)}${viewModel.isQuestionAnswered ? ' · 답변 완료' : ''}',
-                onPressed: () => _handleQuestionList(context),
-              ),
-            Text(viewModel.question, style: context.typography.title),
-          ],
-        ),
-      );
+  /// 카드를 누르면 질문 목록이 열린다. 녹화 중에는 읽기만 한다.
+  Widget _buildQuestion(BuildContext context) {
+    final isRecording = viewModel.isRecording;
+    final position = isRecording
+        ? _positionTextOf(viewModel)
+        : '${_questionPositionOf(viewModel)}${viewModel.isQuestionAnswered ? ' · 답변 완료' : ''}';
+    final content = Padding(
+      padding: const EdgeInsets.all(AppSizes.GAP_M),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSizes.GAP_XS,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(position, style: context.typography.caption)),
+              if (!isRecording) Icon(FluentIcons.chevron_down, size: AppSizes.ICON_XS, color: context.palette.sub),
+            ],
+          ),
+          Text(viewModel.question, style: context.typography.title),
+        ],
+      ),
+    );
+    if (isRecording) return SurfaceCard(padding: EdgeInsets.zero, child: content);
+    return Semantics(
+      container: true,
+      button: true,
+      label: '질문 목록 열기. $position, ${viewModel.question}',
+      onTap: () => _handleQuestionList(context),
+      excludeSemantics: true,
+      child: SurfaceCard(
+        padding: EdgeInsets.zero,
+        child: HoverButton(onPressed: () => _handleQuestionList(context), builder: (_, _) => content),
+      ),
+    );
+  }
 
   Future<void> _handleInterviewee(BuildContext context) async {
     final name = await showAppDialog<String>(context, (_) => IntervieweeDialog(viewModel));

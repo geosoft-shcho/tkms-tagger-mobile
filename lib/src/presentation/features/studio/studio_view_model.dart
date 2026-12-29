@@ -22,6 +22,9 @@ import '../../navigation/app_coordinator.dart';
 /// 파일 조작 아래에 여는 상세 도구. 동시에 하나만 연다.
 enum StudioPanel { range, roi }
 
+/// 녹화하기 전에 질문에 맞춰 둔 것. 다른 질문이나 파일을 보고 와도 남긴다.
+typedef _Draft = ({List<Roi> rois, TimeRange? range, int page});
+
 class StudioViewModel extends StepViewModel {
   static const List<double> RATES = [0.5, 1, 1.5, 2];
   static const int NUDGE_MS = 100;
@@ -69,6 +72,10 @@ class StudioViewModel extends StepViewModel {
   int _page = 1;
   int _pageCount = 1;
   int _pendingStartMs = 0;
+
+  /// 처음 구간을 그대로 쓰면 기억하지 않는다.
+  bool _isRangeEdited = false;
+  final Map<(String fileId, String question), _Draft> _draftsByQuestion = {};
 
   /// 다시 녹화로 바꿀 답변
   String? _redoAnnotationId;
@@ -236,6 +243,7 @@ class StudioViewModel extends StepViewModel {
       (_phase == RecordPhase.idle || (isDone && coordinator.isReturningFromMenu));
 
   String? _workFileId;
+  String? _workQuestion;
 
   void _moveToRemainingQuestion() {
     final files = interview!.files;
@@ -255,18 +263,34 @@ class StudioViewModel extends StepViewModel {
     _page = annotation.page;
     _pendingStartMs = annotation.startMs;
     _pendingEndMs = annotation.endMs;
+    _isRangeEdited = false;
     _applyRange();
   }
 
   int? _pendingEndMs;
 
-  /// 파일과 질문을 정하고 구간, 부위, 답변자를 처음 상태로 돌린다.
+  /// 저장했거나 다시 녹화하려고 불러온 값은 기억하지 않는다.
+  void _keepDraft() {
+    if (_loadedInterviewId != interview!.id) return _draftsByQuestion.clear();
+    final fileId = _workFileId, question = _workQuestion;
+    if (fileId == null || question == null || isDone || _redoAnnotationId != null) return;
+    if (_rois.isEmpty && !_isRangeEdited) {
+      _draftsByQuestion.remove((fileId, question));
+    } else {
+      _draftsByQuestion[(fileId, question)] = (rois: _rois, range: _isRangeEdited ? _range : null, page: _page);
+    }
+  }
+
+  /// 파일과 질문을 정하고 답변자를 처음 상태로 돌린다. 구간과 부위는 그 질문에 맞춰 둔 것이 있으면 되살린다.
   void _moveTo(SourceFile target, int index) {
+    _keepDraft();
     if (file.id != target.id) _interviewUseCases.selectFile(target.id);
     final question = target.askedQuestions[index];
+    final draft = _draftsByQuestion[(target.id, question.text)];
     _loadedInterviewId = interview!.id;
     final isNewFile = _workFileId != target.id;
     _workFileId = target.id;
+    _workQuestion = question.text;
     _questionIndex = index;
     _phase = RecordPhase.idle;
     _isInterrupted = false;
@@ -275,12 +299,13 @@ class StudioViewModel extends StepViewModel {
     _isRedoFromReplay = false;
     _interviewee = null;
     _panel = null;
-    _rois = const [];
-    _page = target.type.isDocument ? question.position ?? 1 : 1;
+    _rois = draft?.rois ?? const [];
+    _page = draft?.page ?? (target.type.isDocument ? question.position ?? 1 : 1);
     // 같은 파일이면 뷰어가 쪽 수를 다시 알리지 않는다.
     if (isNewFile) _pageCount = _page;
-    _pendingStartMs = target.type == MediaType.video ? question.position ?? 0 : 0;
-    _pendingEndMs = null;
+    _pendingStartMs = draft?.range?.startMs ?? (target.type == MediaType.video ? question.position ?? 0 : 0);
+    _pendingEndMs = draft?.range?.endMs;
+    _isRangeEdited = draft?.range != null;
     _range = null;
     _openCurrentFile(startMs: _pendingStartMs);
     notifyListeners();
@@ -449,6 +474,7 @@ class StudioViewModel extends StepViewModel {
 
   void didChangeRange(TimeRange range) {
     _range = range;
+    _isRangeEdited = true;
     notifyListeners();
   }
 
@@ -628,6 +654,7 @@ class StudioViewModel extends StepViewModel {
         replacedAnnotationId: _redoAnnotationId,
       ));
       _savedAnnotationId = annotation.id;
+      _draftsByQuestion.remove((_workFileId, _workQuestion));
       _isCopyFailed = !await _interviewUseCases.saveAnswerCopy(annotation);
     } on Exception {
       _setPhase(RecordPhase.error);
