@@ -19,6 +19,7 @@ import 'package:tkms_tagger/src/presentation/app_view_model.dart';
 import 'package:tkms_tagger/src/presentation/core/di/dependencies.dart';
 import 'package:tkms_tagger/src/presentation/core/media/answer_recorder.dart';
 import 'package:tkms_tagger/src/presentation/core/media/media_player.dart';
+import 'package:tkms_tagger/src/presentation/core/media/microphone.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_buttons.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/app_menu_bar.dart';
 import 'package:tkms_tagger/src/presentation/core/widgets/icon_action.dart';
@@ -63,6 +64,9 @@ class AppHarness {
     FakeRecorder.prepareCount = 0;
     FakeRecorder.prepareDelay = Duration.zero;
     FakeRecorder.lastFacing = null;
+    FakeRecorder.lastMicrophone = null;
+    FakeRecorder.microphones = const [];
+    FakeRecorder.listCount = 0;
     resize(size);
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -80,7 +84,8 @@ class AppHarness {
       ..registerSingleton<FileImportRepository>(fileImport)
       ..registerSingleton<AssetRepository>(assets)
       ..registerSingleton<OpenPlayer>(FakePlayer.open)
-      ..registerSingleton<CreateRecorder>(FakeRecorder.new);
+      ..registerSingleton<CreateRecorder>(FakeRecorder.new)
+      ..registerSingleton<ListMicrophones>(FakeRecorder.listMicrophones);
     registerUseCases(now: now);
     await tester.pumpWidget(const TaggerApp());
     await appViewModel.start();

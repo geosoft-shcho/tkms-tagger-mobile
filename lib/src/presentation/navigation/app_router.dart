@@ -70,7 +70,15 @@ GoRouter createAppRouter() {
           ),
           _createBranch(
             AppStep.studio,
-            (_) => StudioViewModel(locator(), locator(), locator(), locator(), locator(), locator()),
+            (_) => StudioViewModel(
+              locator(),
+              locator(),
+              locator(),
+              locator(),
+              locator(),
+              locator(),
+              locator(),
+            ),
             const StudioView(),
           ),
           _createBranch(

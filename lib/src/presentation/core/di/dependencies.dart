@@ -34,6 +34,7 @@ import '../../app_view_model.dart';
 import '../../navigation/app_coordinator.dart';
 import '../media/answer_recorder.dart';
 import '../media/media_player.dart';
+import '../media/microphone.dart';
 
 final GetIt locator = GetIt.instance;
 
@@ -53,7 +54,8 @@ void registerRepositories({required Directory root, required String baseUrl}) {
     ..registerSingleton<FileImportRepository>(FileImportRepositoryImpl(root))
     ..registerSingleton<AssetRepository>(AssetRepositoryImpl(server))
     ..registerSingleton<OpenPlayer>(openMediaPlayer)
-    ..registerSingleton<CreateRecorder>(createAnswerRecorder);
+    ..registerSingleton<CreateRecorder>(createAnswerRecorder)
+    ..registerSingleton<ListMicrophones>(listMicrophones);
 }
 
 /// 화면이 함께 쓰는 동작. 테스트는 [now]로 통신 판정의 시각을 정한다.

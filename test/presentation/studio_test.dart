@@ -1,5 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tkms_tagger/src/presentation/core/media/microphone.dart';
+import 'package:record/record.dart' show InputDevice;
 import 'package:tkms_tagger/src/domain/entities/annotation.dart';
 import 'package:tkms_tagger/src/domain/entities/roi.dart';
 import 'package:tkms_tagger/src/domain/entities/time_range.dart';
@@ -113,6 +115,8 @@ void main() {
     await app.tapNamed('녹화 방식');
     expect(find.text('앞 카메라'), findsOneWidget);
     await app.tapText('음성만');
+    await app.tapText('자동');
+    await app.tapNamed('녹화 방식');
     expect(find.text('앞 카메라'), findsNothing);
     expect(find.text('뒤 카메라'), findsNothing);
     await app.tapText('완료');
@@ -122,7 +126,7 @@ void main() {
     await openStudio(app, interviewees: ['정명장', '박명장']);
     await app.tapNamed('녹화 방식');
     await app.tapText('음성만');
-    await app.tapText('완료');
+    await app.tapText('자동');
     await app.tapNamed('부위 표시');
     studioOf(app).didDrawRoi(const Roi(shape: RoiShape.rect, points: [RoiPoint(0.1, 0.1), RoiPoint(0.4, 0.4)]));
     await app.settle();
@@ -385,5 +389,78 @@ void main() {
     await app.tapNamed('닫기');
     expect(app.interviewUseCases.currentFile!.id, files[1].id);
     expect(studioOf(app).question, files[1].askedQuestions.first.text);
+  });
+
+  const usb = Microphone(id: '7', name: 'USB Samson Q2U');
+  const builtIn = Microphone(id: '1', name: '기기 마이크');
+
+  appTest('음성만을 고르면 권한을 확인한 뒤 마이크 선택 창이 열리고, 꽂은 마이크가 바로 나타난다', (app) async {
+    await openStudio(app);
+    FakeRecorder.microphones = const [builtIn];
+    await app.tapNamed('녹화 방식');
+    expect(FakeRecorder.listCount, 0, reason: '권한을 확인하기 전에는 읽지 않는다');
+    await app.tapText('음성만');
+    expect(find.text('마이크 선택'), findsOneWidget);
+    expect(find.text(usb.name), findsNothing);
+
+    FakeRecorder.microphones = const [builtIn, usb];
+    await app.settle(const Duration(seconds: 3));
+    await app.tapText(usb.name);
+    expect(find.text('마이크 선택'), findsNothing);
+    expect(FakeRecorder.lastMicrophone?.id, usb.id);
+    expect(find.text('음성만 · ${usb.name}'), findsOneWidget);
+
+    await app.tapNamed('녹화 방식');
+    await app.tapNamed('마이크');
+    await app.tapText('자동');
+    expect(FakeRecorder.lastMicrophone, isNull);
+  });
+
+  appTest('마이크 권한을 거부하면 목록을 읽지 않고 알리며, 허용한 뒤 다시 열 수 있다', (app) async {
+    await openStudio(app);
+    FakeRecorder.prepareFailure = RecordFailure.denied;
+    await app.tapNamed('녹화 방식');
+    await app.tapText('음성만');
+    expect(find.text('마이크를 쓸 수 없습니다'), findsOneWidget);
+    expect(FakeRecorder.listCount, 0);
+    await app.tapNamed('닫기');
+
+    FakeRecorder.prepareFailure = null;
+    await app.tapNamed('녹화 방식');
+    await app.tapNamed('마이크');
+    expect(find.text('마이크 선택'), findsOneWidget);
+  });
+
+  appTest('고른 마이크가 빠졌으면 녹화하지 않고 다시 고르게 한다', (app) async {
+    await openStudio(app);
+    FakeRecorder.microphones = const [builtIn, usb];
+    await app.tapNamed('녹화 방식');
+    await app.tapText('음성만');
+    await app.tapText(usb.name);
+    FakeRecorder.microphones = const [builtIn];
+    await app.tapText('녹화 시작');
+    expect(studioOf(app).isRecording, isFalse);
+    expect(find.text('${usb.name} 연결이 끊겼습니다. 녹음할 마이크를 다시 고르세요.'), findsOneWidget);
+    await app.tapText(builtIn.name);
+    await app.record();
+    expect(FakeRecorder.lastMicrophone?.id, builtIn.id);
+    expect(app.interviewUseCases.openInterview!.annotations.single.mode, RecordMode.audio);
+  });
+
+  test('Android의 마이크 이름을 우리말로 바꾸고 녹음할 수 없는 입력은 뺀다', () {
+    final microphones = microphonesOfAndroid(const [
+      InputDevice(id: '1', label: 'Pixel 8 (built-in microphone, bottom)'),
+      InputDevice(id: '2', label: 'Pixel 8 (built-in microphone, back)'),
+      InputDevice(id: '3', label: 'Pixel 8 (FM tuner, )'),
+      InputDevice(id: '4', label: 'Samson Q2U (USB device, card=1;device=0)'),
+      InputDevice(id: '5', label: 'Buds (2) (Bluetooth telephony SCO, AA:BB)'),
+      InputDevice(id: '6', label: 'h2w (wired headset)'),
+    ]);
+    expect({for (final m in microphones) m.id: m.name}, {
+      '1': '기기 마이크',
+      '4': 'USB Samson Q2U',
+      '5': '블루투스 Buds (2)',
+      '6': '유선 이어폰',
+    });
   });
 }

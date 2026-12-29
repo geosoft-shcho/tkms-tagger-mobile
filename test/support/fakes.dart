@@ -19,6 +19,7 @@ import 'package:tkms_tagger/src/domain/repositories/transcription_repository.dar
 import 'package:tkms_tagger/src/domain/repositories/transfer_repository.dart';
 import 'package:tkms_tagger/src/presentation/core/media/answer_recorder.dart';
 import 'package:tkms_tagger/src/presentation/core/media/media_player.dart';
+import 'package:tkms_tagger/src/presentation/core/media/microphone.dart';
 
 const User TEST_USER = User(id: 'engineer01', name: '이엔지니어');
 
@@ -358,10 +359,25 @@ class FakeRecorder implements AnswerRecorder {
   /// 마지막으로 만든 녹화기의 카메라
   static CameraFacing? lastFacing;
 
+  /// 마지막으로 만든 녹화기의 마이크
+  static Microphone? lastMicrophone;
+
+  /// 기기에 연결된 마이크
+  static List<Microphone> microphones = const [];
+
+  /// 마이크 목록을 읽은 횟수
+  static int listCount = 0;
+
+  static Future<List<Microphone>> listMicrophones() async {
+    listCount++;
+    return microphones;
+  }
+
   final RecordMode mode;
 
-  FakeRecorder(this.mode, CameraFacing facing) {
+  FakeRecorder(this.mode, CameraFacing facing, Microphone? microphone) {
     lastFacing = facing;
+    lastMicrophone = microphone;
   }
 
   @override

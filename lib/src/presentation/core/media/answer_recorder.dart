@@ -8,9 +8,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../../../domain/entities/annotation.dart';
+import 'microphone.dart';
 import 'web_media.dart';
 
-enum RecordFailure { denied, startFailed }
+/// [microphoneLost]는 고른 마이크가 빠진 것이다.
+enum RecordFailure { denied, startFailed, microphoneLost }
 
 class RecordException implements Exception {
   final RecordFailure failure;
@@ -21,7 +23,8 @@ class RecordException implements Exception {
 /// 답변을 영상으로 찍을 카메라
 enum CameraFacing { front, back }
 
-typedef CreateRecorder = AnswerRecorder Function(RecordMode mode, CameraFacing facing);
+/// [Microphone]은 음성만 녹음할 때 쓴다. null이면 기기가 정한다. 영상은 카메라 플러그인이 마이크를 고르지 못한다.
+typedef CreateRecorder = AnswerRecorder Function(RecordMode mode, CameraFacing facing, Microphone? microphone);
 
 /// 답변 녹화. 실패하면 [RecordException]을 던진다.
 abstract class AnswerRecorder {
@@ -47,8 +50,8 @@ abstract class AnswerRecorder {
   Future<void> close();
 }
 
-AnswerRecorder createAnswerRecorder(RecordMode mode, CameraFacing facing) =>
-    mode == RecordMode.audio ? _AudioAnswerRecorder() : _CameraAnswerRecorder(facing);
+AnswerRecorder createAnswerRecorder(RecordMode mode, CameraFacing facing, Microphone? microphone) =>
+    mode == RecordMode.audio ? _AudioAnswerRecorder(microphone) : _CameraAnswerRecorder(facing);
 
 class _CameraAnswerRecorder implements AnswerRecorder {
   static const Set<String> _DENIED_CODES = {
@@ -209,10 +212,22 @@ class _AudioAnswerRecorder implements AnswerRecorder {
   static const Duration _LEVEL_INTERVAL = Duration(milliseconds: 100);
   static const double _SILENCE_DECIBELS = -50;
 
-  /// STT에 바로 쓸 수 있는 형식
-  static const RecordConfig _CONFIG = RecordConfig(encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1);
-
+  final Microphone? _microphone;
   final AudioRecorder _recorder = AudioRecorder();
+
+  _AudioAnswerRecorder(this._microphone);
+
+  /// STT에 바로 쓸 수 있는 형식. 블루투스 통화 연결은 마이크를 직접 골랐을 때만 켠다.
+  RecordConfig get _config {
+    final microphone = _microphone;
+    return RecordConfig(
+      encoder: AudioEncoder.wav,
+      sampleRate: 16000,
+      numChannels: 1,
+      device: microphone == null ? null : InputDevice(id: microphone.id, label: microphone.name),
+      androidConfig: AndroidRecordConfig(manageBluetooth: microphone != null),
+    );
+  }
 
   @override
   Stream<double> get levels => _recorder
@@ -230,7 +245,7 @@ class _AudioAnswerRecorder implements AnswerRecorder {
     final folder = kIsWeb ? '' : (await getTemporaryDirectory()).path;
     final path = '$folder/answer_${DateTime.now().millisecondsSinceEpoch}.wav';
     try {
-      await _recorder.start(_CONFIG, path: path);
+      await _recorder.start(_config, path: path);
     } on Exception {
       throw const RecordException(RecordFailure.startFailed);
     }

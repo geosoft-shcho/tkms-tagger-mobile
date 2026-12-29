@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../domain/entities/annotation.dart';
 import '../../core/media/answer_recorder.dart';
+import '../../core/media/microphone.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/app_dialog.dart';
@@ -51,7 +54,7 @@ class IntervieweeDialog extends StatelessWidget {
   }
 }
 
-/// 녹화 방식과 카메라. 고르는 대로 바뀐다.
+/// 녹화 방식과 카메라. 고르는 대로 바뀐다. 음성만 녹음하거나 마이크를 바꾸겠다고 하면 true를 돌려준다.
 class RecordModeDialog extends StatelessWidget {
   final StudioViewModel viewModel;
 
@@ -78,11 +81,19 @@ class RecordModeDialog extends StatelessWidget {
                     icon: FluentIcons.microphone,
                     label: '음성만',
                     isOn: isAudio,
-                    onPressed: () => viewModel.didTapMode(RecordMode.audio),
+                    onPressed: isAudio ? () => viewModel.didTapMode(RecordMode.audio) : () => Navigator.of(context).pop(true),
                   ),
                 ],
               ),
-              if (!isAudio) ...[
+              if (isAudio) ...[
+                Text('마이크', style: context.typography.bodyStrong),
+                PickerButton(
+                  icon: FluentIcons.microphone,
+                  name: '마이크',
+                  label: viewModel.microphone?.name ?? '자동',
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
+              ] else ...[
                 Text('카메라', style: context.typography.bodyStrong),
                 ToolRow(
                   children: [
@@ -98,12 +109,77 @@ class RecordModeDialog extends StatelessWidget {
                     ),
                   ],
                 ),
+                Text('마이크는 음성만 녹음할 때 고를 수 있습니다.', style: context.typography.caption),
               ],
               PrimaryButton(label: '완료', onPressed: () => Navigator.of(context).pop()),
             ],
           );
         },
       );
+}
+
+/// 음성만 녹음할 마이크. 권한을 받은 뒤에 연다. 열려 있는 동안 꽂거나 뺀 마이크를 반영한다.
+class MicrophoneDialog extends StatefulWidget {
+  final StudioViewModel viewModel;
+
+  const MicrophoneDialog(this.viewModel, {super.key});
+
+  @override
+  State<MicrophoneDialog> createState() => _MicrophoneDialogState();
+}
+
+class _MicrophoneDialogState extends State<MicrophoneDialog> {
+  static const Duration _REFRESH_INTERVAL = Duration(seconds: 2);
+
+  late final Timer _timer = Timer.periodic(_REFRESH_INTERVAL, (_) => widget.viewModel.refreshMicrophones());
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.viewModel,
+        builder: (context, _) {
+          final viewModel = widget.viewModel, lostName = viewModel.lostMicrophoneName;
+          return AppDialog(
+            title: '마이크 선택',
+            children: [
+              if (lostName != null)
+                Text(
+                  '$lostName 연결이 끊겼습니다. 녹음할 마이크를 다시 고르세요.',
+                  style: context.typography.body!.copyWith(color: context.palette.warning),
+                ),
+              _buildRow(null, title: '자동', detail: '기기가 정한 마이크로 녹음합니다'),
+              for (final microphone in viewModel.microphones) _buildRow(microphone, title: microphone.name),
+              Text('마이크를 연결하면 여기에 나타납니다.', style: context.typography.caption),
+            ],
+          );
+        },
+      );
+
+  Widget _buildRow(Microphone? microphone, {required String title, String? detail}) {
+    final isCurrent = widget.viewModel.microphone?.id == microphone?.id;
+    return RowButton(
+      leadingIcon: FluentIcons.microphone,
+      title: title,
+      detail: detail,
+      icon: isCurrent ? FluentIcons.accept : null,
+      isCurrent: isCurrent,
+      onPressed: () {
+        widget.viewModel.didTapMicrophone(microphone);
+        Navigator.of(context).pop();
+      },
+    );
+  }
 }
 
 /// 질문 목록에서 고른 것. 질문을 더하겠다고 했으면 [fileId]가 null이다.

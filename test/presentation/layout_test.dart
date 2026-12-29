@@ -60,6 +60,15 @@ void main() {
           expect(app.tester.takeException(), isNull, reason: '${step.label} ${file.name}');
         }
       }
+      await app.tapNamed('녹화 방식');
+      await app.tapText('음성만');
+      expect(find.text('마이크 선택'), findsOneWidget);
+      expect(app.tester.takeException(), isNull, reason: '마이크 선택');
+      await app.tapText('자동');
+      await app.tapNamed('녹화 방식');
+      expect(app.tester.takeException(), isNull, reason: '녹화 방식');
+      await app.tapText('영상+음성');
+      await app.tapText('완료');
       for (final panel in ['구간 조절', '부위 표시']) {
         await app.tapNamed(panel);
         expect(app.tester.takeException(), isNull, reason: panel);

@@ -237,6 +237,19 @@ String _positionTextOf(StudioViewModel viewModel) {
   return '$filePosition${_questionPositionOf(viewModel)}';
 }
 
+/// 마이크 권한을 확인한 뒤 고르게 한다. 거부했으면 이유를 알린다.
+Future<void> _chooseMicrophone(BuildContext context, StudioViewModel viewModel) async {
+  final isAllowed = await viewModel.prepareMicrophones();
+  if (!context.mounted) return;
+  await showAppDialog<void>(
+    context,
+    (_) => isAllowed
+        ? MicrophoneDialog(viewModel)
+        : const RecordFailureDialog(failure: RecordFailure.denied, isAudio: true),
+  );
+  viewModel.didCloseMicrophones();
+}
+
 /// 녹화 중 맨 위 줄: `녹화 중 00:12 · 박명장`
 class _RecordingBar extends StatelessWidget {
   static const double _HEIGHT = 60;
@@ -356,9 +369,9 @@ class _QuestionPanel extends StatelessWidget {
                   icon: viewModel.mode == RecordMode.audio ? FluentIcons.microphone : FluentIcons.camera,
                   name: '녹화 방식',
                   label: viewModel.mode == RecordMode.audio
-                      ? '음성만'
+                      ? ['음성만', ?viewModel.microphone?.name].join(' · ')
                       : '영상+음성 ${viewModel.facing == CameraFacing.back ? '뒤' : '앞'}',
-                  onPressed: () => showAppDialog<void>(context, (_) => RecordModeDialog(viewModel)),
+                  onPressed: () => _handleRecordMode(context),
                 ),
             ],
           ),
@@ -407,6 +420,11 @@ class _QuestionPanel extends StatelessWidget {
   Future<void> _handleInterviewee(BuildContext context) async {
     final name = await showAppDialog<String>(context, (_) => IntervieweeDialog(viewModel));
     if (name != null) await viewModel.didAddInterviewee(name);
+  }
+
+  Future<void> _handleRecordMode(BuildContext context) async {
+    final shouldChooseMicrophone = await showAppDialog<bool>(context, (_) => RecordModeDialog(viewModel));
+    if (shouldChooseMicrophone == true && context.mounted) await _chooseMicrophone(context, viewModel);
   }
 
   Future<void> _handleQuestionList(BuildContext context) async {
@@ -518,6 +536,7 @@ class _StudioFooter extends StatelessWidget {
   Future<void> _handleRecord(BuildContext context, Future<RecordFailure?> Function() action) async {
     final failure = await action();
     if (failure == null || !context.mounted) return;
+    if (failure == RecordFailure.microphoneLost) return _chooseMicrophone(context, viewModel);
     final shouldRecordAudio = await showAppDialog<bool>(
       context,
       (_) => RecordFailureDialog(failure: failure, isAudio: viewModel.mode == RecordMode.audio),

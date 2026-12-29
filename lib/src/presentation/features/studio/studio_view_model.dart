@@ -15,6 +15,7 @@ import '../../../domain/use_cases/network_use_cases.dart';
 import '../../../domain/use_cases/transfer_use_cases.dart';
 import '../../core/media/answer_recorder.dart';
 import '../../core/media/media_player.dart';
+import '../../core/media/microphone.dart';
 import '../../core/net_condition_texts.dart';
 import '../../core/step_view_model.dart';
 import '../../navigation/app_coordinator.dart';
@@ -35,6 +36,7 @@ class StudioViewModel extends StepViewModel {
   final TransferUseCases _transferUseCases;
   final NetworkUseCases _networkUseCases;
   final CreateRecorder _createRecorder;
+  final ListMicrophones _listMicrophones;
 
   /// 원본 재생기. 지금 파일 하나만 연다.
   final PlayerSlot slot;
@@ -48,6 +50,11 @@ class StudioViewModel extends StepViewModel {
   RecordPhase _phase = RecordPhase.idle;
   RecordMode _mode = RecordMode.videoAudio;
   CameraFacing _facing = CameraFacing.back;
+  List<Microphone> _microphones = const [];
+
+  /// 음성만 녹음할 마이크. null이면 기기가 정한다.
+  Microphone? _microphone;
+  String? _lostMicrophoneName;
   AnswerRecorder? _recorder;
   bool _isRecorderReady = false;
 
@@ -104,6 +111,7 @@ class StudioViewModel extends StepViewModel {
     AppCoordinator coordinator,
     OpenPlayer openPlayer,
     this._createRecorder,
+    this._listMicrophones,
   )   : slot = PlayerSlot(openPlayer),
         super(coordinator, AppStep.studio, [_interviewUseCases, _transferUseCases, _networkUseCases]) {
     slot.addListener(_watchPlayer);
@@ -167,6 +175,13 @@ class StudioViewModel extends StepViewModel {
   RecordMode get mode => _mode;
 
   CameraFacing get facing => _facing;
+
+  List<Microphone> get microphones => _microphones;
+
+  Microphone? get microphone => _microphone;
+
+  /// 골랐는데 빠진 마이크. 다시 고르거나 창을 닫을 때까지 알린다.
+  String? get lostMicrophoneName => _lostMicrophoneName;
 
   Widget? buildCameraPreview() => _isRecorderReady ? _recorder?.buildPreview() : null;
 
@@ -572,6 +587,43 @@ class StudioViewModel extends StepViewModel {
     await _openRecorder();
   }
 
+  /// 음성만으로 바꾸고 마이크 권한을 확인한다. 허용했을 때만 마이크를 읽고 true를 돌려준다.
+  Future<bool> prepareMicrophones() async {
+    if (_mode == RecordMode.audio) {
+      _isDenied = false;
+      await _openRecorder();
+    } else {
+      await didTapMode(RecordMode.audio);
+    }
+    if (_isDenied) return false;
+    await refreshMicrophones();
+    return true;
+  }
+
+  void didCloseMicrophones() => _lostMicrophoneName = null;
+
+  Future<void> didTapMicrophone(Microphone? microphone) async {
+    if (_microphone?.id == microphone?.id || isRecording || _mode != RecordMode.audio) return;
+    _microphone = microphone;
+    _isDenied = false;
+    notifyListeners();
+    await _closeRecorder();
+    await _openRecorder();
+  }
+
+  /// 연결된 마이크를 다시 읽는다. 고른 마이크가 빠졌으면 기기가 정하게 되돌리고 [lostMicrophoneName]에 남긴다.
+  Future<void> refreshMicrophones() async {
+    final microphones = await _listMicrophones();
+    if (isDisposed) return;
+    _microphones = microphones;
+    final chosen = _microphone;
+    if (chosen == null || microphones.any((m) => m.id == chosen.id)) return notifyListeners();
+    _lostMicrophoneName = chosen.name;
+    _microphone = null;
+    await _closeRecorder();
+    await _openRecorder();
+  }
+
   /// 시작하지 못하면 이유를 돌려준다.
   Future<RecordFailure?> didTapRecord() async {
     if (!_phase.canMoveTo(RecordPhase.preparing)) return null;
@@ -580,6 +632,10 @@ class StudioViewModel extends StepViewModel {
     _redoAnnotationId ??= file.findAnswer(question, interviewee)?.id;
     final startMs = _range?.startMs ?? 0;
     try {
+      if (_mode == RecordMode.audio && _microphone != null) {
+        await refreshMicrophones();
+        if (_microphone == null) throw const RecordException(RecordFailure.microphoneLost);
+      }
       await _openRecorder(shouldThrow: true);
       final player = slot.player;
       if (player != null) {
@@ -682,7 +738,7 @@ class StudioViewModel extends StepViewModel {
 
   Future<void> _openRecorder({bool shouldThrow = false}) async {
     if (_isRecorderReady || (_isDenied && !shouldThrow)) return;
-    final recorder = _recorder ??= _createRecorder(_mode, _facing);
+    final recorder = _recorder ??= _createRecorder(_mode, _facing, _microphone);
     _isPreparing = true;
     try {
       await recorder.prepare();
